@@ -1,0 +1,17 @@
+.venv/
+.env*
+providers.json
+__pycache__/
+*.pyc
+audit.log
+voice_samples/
+memory.json
+credentials.json
+google_access_summary.txt
+token.json
+*.log
+audit.log.old
+.pytest_cache/
+.mypy_cache/
+*.py[cod]
+reminders.json

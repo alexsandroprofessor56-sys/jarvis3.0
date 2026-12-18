@@ -1,0 +1,32 @@
+[
+  {
+    "name": "nvidia",
+    "base_url": "https://integrate.api.nvidia.com/v1",
+    "api_key": "nvapi-...",
+    "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+    "codegen_model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+    "tools": true
+  },
+  {
+    "name": "gemini",
+    "base_url": "https://generativelanguage.googleapis.com/v1beta/openai/",
+    "api_key": "AQ....",
+    "model": "gemini-2.5-flash",
+    "codegen_model": "gemini-2.5-flash",
+    "tools": true
+  },
+  {
+    "name": "openrouter",
+    "base_url": "https://openrouter.ai/api/v1",
+    "api_key": "sk-or-v1-...",
+    "model": "openai/gpt-4o-mini",
+    "tools": true
+  },
+  {
+    "name": "groq",
+    "base_url": "https://api.groq.com/openai/v1",
+    "api_key": "gsk_...",
+    "model": "llama-3.3-70b-versatile",
+    "tools": true
+  }
+]
