@@ -194,15 +194,47 @@ def test_all_tool_executors(tmp_path, monkeypatch):
     from jarvis.tools import EXECUTORS
     monkeypatch.setattr(config, "BASE_DIR", tmp_path)
 
+    # 1. memory_store
     if "memory_store" in EXECUTORS:
-        res = EXECUTORS["memory_store"]({"action": "save", "text": "Teste tool executor"})
+        res = EXECUTORS["memory_store"]({"action": "save", "text": "Teste memory"})
         assert "Salvo" in res
+        res_list = EXECUTORS["memory_store"]({"action": "list"})
+        assert isinstance(res_list, str)
 
+    # 2. reminders
     if "reminders" in EXECUTORS:
-        res = EXECUTORS["reminders"]({"action": "add", "text": "Lembrete executor"})
+        res = EXECUTORS["reminders"]({"action": "add", "text": "Teste reminders"})
         assert "salvo" in res.lower()
+        res_list = EXECUTORS["reminders"]({"action": "list"})
+        assert isinstance(res_list, str)
 
+    # 3. system
     if "system" in EXECUTORS:
         res = EXECUTORS["system"]({"action": "info"})
         assert isinstance(res, str)
+
+    # 4. fs
+    if "fs" in EXECUTORS:
+        res = EXECUTORS["fs"]({"action": "list", "path": "."})
+        assert isinstance(res, str)
+
+    # 5. shell
+    if "shell" in EXECUTORS:
+        res = EXECUTORS["shell"]({"command": "echo 'hello test'"})
+        assert isinstance(res, str)
+
+    # 6. power
+    if "power" in EXECUTORS:
+        res = EXECUTORS["power"]({"action": "info"})
+        assert isinstance(res, str)
+
+    # 7. appbuilder
+    if "appbuilder" in EXECUTORS:
+        assert EXECUTORS["appbuilder"] is not None
+
+    # 8. google_workspace
+    if "google_workspace" in EXECUTORS:
+        res = EXECUTORS["google_workspace"]({"action": "gmail_search", "query": "test"})
+        assert isinstance(res, str)
+
 
