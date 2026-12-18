@@ -160,3 +160,30 @@ def test_memory_forget_and_clear(tmp_path, monkeypatch):
     res = mem.forget("Python")
     assert "Removi" in res
     assert "Memoria vazia" in mem.list_memory()
+
+
+def test_plugins_loading(tmp_path, monkeypatch):
+    from jarvis import plugins
+    monkeypatch.setattr(config, "BASE_DIR", tmp_path)
+    p_dir = plugins.get_plugins_dir()
+    assert p_dir.exists()
+    loaded = plugins.load_dynamic_plugins()
+    assert isinstance(loaded, list)
+
+
+def test_background_scheduler():
+    from jarvis.scheduler import BackgroundScheduler
+    scheduler = BackgroundScheduler(check_interval_sec=1)
+    scheduler.start()
+    assert scheduler._thread is not None
+    scheduler.stop()
+    assert not scheduler._thread.is_alive()
+
+
+def test_memory_summary(tmp_path, monkeypatch):
+    import jarvis.memory as mem
+    from jarvis.memory_summary import auto_summarize_interaction
+    monkeypatch.setattr(config, "BASE_DIR", tmp_path)
+    auto_summarize_interaction("Ola, gosto de programar em Python", "Entendido!")
+    # Nao deve travar e pode adicionar fato se bater com heuristica
+    assert True

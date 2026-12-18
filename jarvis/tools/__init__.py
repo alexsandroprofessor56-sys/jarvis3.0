@@ -1,7 +1,16 @@
 import config
 from . import _ctx, appbuilder, fs, google_workspace, memory, power, reminders, shell, system, web, web_read
+from jarvis.plugins import load_dynamic_plugins
 
 MODULES = [shell, fs, web, power, system, appbuilder, memory, reminders, web_read, google_workspace]
+
+# Carregar plugins dinamicos da pasta plugins/
+try:
+    for plugin in load_dynamic_plugins():
+        MODULES.append(plugin)
+        print(f"[tools] Plugin dinamico carregado: {plugin.NAME}")
+except Exception as _plugin_exc:
+    print(f"[tools] Erro ao carregar plugins dinamicos: {_plugin_exc}")
 
 # Modulo de visao/navegacao autonoma (opcional). Import isolado para nao
 # quebrar o Jarvis caso dependencias do modulo estejam ausentes.
