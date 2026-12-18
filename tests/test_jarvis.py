@@ -249,3 +249,12 @@ def test_all_tool_executors(tmp_path, monkeypatch):
         assert "Informe" in res
 
 
+def test_voice_auth_config(tmp_path, monkeypatch):
+    import config
+    from jarvis import voice_auth
+    monkeypatch.setattr(config, "BASE_DIR", tmp_path)
+    assert isinstance(voice_auth.is_enrolled(), bool)
+    assert isinstance(voice_auth.sample_count(), int)
+
+
+
