@@ -187,3 +187,22 @@ def test_memory_summary(tmp_path, monkeypatch):
     auto_summarize_interaction("Ola, gosto de programar em Python", "Entendido!")
     # Nao deve travar e pode adicionar fato se bater com heuristica
     assert True
+
+
+def test_all_tool_executors(tmp_path, monkeypatch):
+    import config
+    from jarvis.tools import EXECUTORS
+    monkeypatch.setattr(config, "BASE_DIR", tmp_path)
+
+    if "memory_store" in EXECUTORS:
+        res = EXECUTORS["memory_store"]({"action": "save", "text": "Teste tool executor"})
+        assert "Salvo" in res
+
+    if "reminders" in EXECUTORS:
+        res = EXECUTORS["reminders"]({"action": "add", "text": "Lembrete executor"})
+        assert "salvo" in res.lower()
+
+    if "system" in EXECUTORS:
+        res = EXECUTORS["system"]({"action": "info"})
+        assert isinstance(res, str)
+

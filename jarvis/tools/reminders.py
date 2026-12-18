@@ -24,13 +24,13 @@ SCHEMA = {
 def run(args: dict) -> str:
     action = str(args.get("action", "")).strip().lower()
     if action == "add":
-        return reminders.add(str(args.get("text", "")), str(args.get("when", "")))
+        return add(str(args.get("text", "")), str(args.get("when", "")))
     if action == "list":
-        return reminders.list_items(bool(args.get("include_done", False)))
+        return list_items(bool(args.get("include_done", False)))
     if action == "done":
-        return reminders.done(args.get("id"))
+        return done(args.get("id"))
     if action == "remove":
-        return reminders.remove(args.get("id"))
+        return remove(args.get("id"))
     if action == "clear_done":
-        return reminders.clear_done()
+        return clear_done()
     return "Acao desconhecida. Use add, list, done, remove ou clear_done."
