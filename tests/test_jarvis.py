@@ -237,4 +237,15 @@ def test_all_tool_executors(tmp_path, monkeypatch):
         res = EXECUTORS["google_workspace"]({"action": "gmail_search", "query": "test"})
         assert isinstance(res, str)
 
+    # 9. control_browser
+    if "control_browser" in EXECUTORS:
+        monkeypatch.setattr("webbrowser.open", lambda u: True)
+        res = EXECUTORS["control_browser"]({"action": "search", "query": "jarvis"})
+        assert "Abrindo" in res
+
+    # 10. read_web_page
+    if "read_web_page" in EXECUTORS:
+        res = EXECUTORS["read_web_page"]({"url": ""})
+        assert "Informe" in res
+
 
