@@ -257,4 +257,11 @@ def test_voice_auth_config(tmp_path, monkeypatch):
     assert isinstance(voice_auth.sample_count(), int)
 
 
+def test_telegram_bot_module():
+    import telegram_bot
+    telegram_bot.send_message(12345, "teste")
+    assert True
+
+
+
 
