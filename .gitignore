@@ -5,6 +5,7 @@ __pycache__/
 *.pyc
 audit.log
 voice_samples/
+voiceprints/
 memory.json
 credentials.json
 google_access_summary.txt

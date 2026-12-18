@@ -128,26 +128,39 @@ class Jarvis:
         return result
 
     def _messages_for_provider(self):
-        """Remove mensagens de ferramenta se o provedor nao suportar tools."""
-        if self._provider.get("tools", True):
-            return self._messages
-
+        """Sanitiza mensagens e remove chamadas/respostas invalidas para evitar Erro 400 da API."""
+        raw = self._messages
         cleaned = []
-        for message in self._messages:
-            if message.get("role") == "tool":
+        for msg in raw:
+            if not isinstance(msg, dict):
                 continue
-            if message.get("role") == "assistant" and message.get("tool_calls"):
-                cleaned.append(
-                    {
+            role = msg.get("role")
+            content = msg.get("content")
+            tool_calls = msg.get("tool_calls")
+            
+            # Garantir que mensagens essenciais nao tenham conteudo vazio
+            if role == "user" and not str(content or "").strip():
+                continue
+            if role == "tool" and not str(content or "").strip():
+                msg = {**msg, "content": "(executado com sucesso)"}
+            if role == "assistant" and not str(content or "").strip() and not tool_calls:
+                continue
+
+            if not self._provider.get("tools", True):
+                if role == "tool":
+                    continue
+                if role == "assistant" and tool_calls:
+                    cleaned.append({
                         "role": "assistant",
-                        "content": message.get("content") or "(acao executada)",
-                    }
-                )
-            else:
-                cleaned.append(message)
+                        "content": content or "(acao executada)",
+                    })
+                    continue
+
+            cleaned.append(msg)
         return cleaned
 
     def _request(self):
+        import time
         kwargs = {
             "model": self._provider["model"],
             "messages": self._messages_for_provider(),
@@ -157,7 +170,23 @@ class Jarvis:
         if openai_tools:
             kwargs["tools"] = openai_tools
             kwargs["tool_choice"] = "auto"
-        return self._client.chat.completions.create(**kwargs)
+
+        retries = 3
+        delay = 3.0
+        last_exc = None
+        for attempt in range(retries):
+            try:
+                return self._client.chat.completions.create(**kwargs)
+            except Exception as exc:
+                last_exc = exc
+                msg = str(exc).lower()
+                if any(err in msg for err in ("503", "500", "502", "504", "429", "overloaded", "timeout")):
+                    if attempt < retries - 1:
+                        time.sleep(delay)
+                        delay *= 2
+                        continue
+                raise last_exc
+        raise last_exc
 
     def _respond_once(self, text: str) -> str:
         self._messages.append({"role": "user", "content": text})
