@@ -84,9 +84,11 @@ def main():
                 if not text or not chat_id:
                     continue
 
+                print(f"[telegram] Mensagem recebida de @{username} (ID: {user_id}): {text}", flush=True)
+
                 if ALLOWED_USERS and user_id not in ALLOWED_USERS and username not in ALLOWED_USERS:
-                    print(f"[telegram] acesso negado para user_id={user_id} username={username}")
-                    send_message(chat_id, "Acesso nao autorizado.")
+                    print(f"[telegram] ACESSO NEGADO para user_id={user_id} username={username}. (Adicione este ID no .env se necessario)", flush=True)
+                    send_message(chat_id, f"Acesso nao autorizado. Seu ID do Telegram e: {user_id}")
                     continue
 
                 print(f"[telegram] @{username} ({user_id}): {text}", flush=True)
