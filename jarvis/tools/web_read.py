@@ -1,4 +1,5 @@
 import re
+import ssl
 import urllib.request
 from html.parser import HTMLParser
 from jarvis.web_utils import clean_page_text, summarize_text
@@ -66,7 +67,13 @@ def run(args: dict) -> str:
             url,
             headers={"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) Jarvis/1.0"},
         )
-        with urllib.request.urlopen(req, timeout=15) as resp:
+        context = None
+        try:
+            import certifi
+            context = ssl.create_default_context(cafile=certifi.where())
+        except Exception:
+            context = ssl.create_default_context()
+        with urllib.request.urlopen(req, timeout=15, context=context) as resp:
             raw = resp.read(2_000_000)
             ctype = (resp.headers.get("Content-Type") or "").lower()
     except Exception as exc:
@@ -91,6 +98,10 @@ def run(args: dict) -> str:
     text = clean_page_text(text)
     if not text:
         return "Nao consegui extrair texto util dessa pagina."
+    note = ""
+    low = html.lower()
+    if len(text) < 400 and ("enable javascript" in low or "captcha" in low or "cloudflare" in low or "robot check" in low):
+        note = "\n[Aviso: pagina pode exigir JavaScript/login/captcha; o leitor simples pode nao ver tudo.]"
     if len(text) > max_chars:
         text = text[:max_chars] + "\n[...] (texto cortado)"
-    return f"Conteudo de {url}:\n{text}"
+    return f"Conteudo de {url}:\n{text}{note}"

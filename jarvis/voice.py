@@ -1,3 +1,9 @@
+"""J.A.R.V.I.S - Voice & Audio System.
+
+Handles text-to-speech (edge-tts, Piper, espeak) and speech-to-text (Whisper).
+Also includes a placeholder ElevenLabs integration that safely falls back.
+"""
+
 import sys
 import os
 import shutil
@@ -6,35 +12,30 @@ import tempfile
 import asyncio
 import threading
 from collections import deque
+from pathlib import Path
 
 import numpy as np
 import sounddevice as sd
 
 import config
 
-# ─── TTS ──────────────────────────────────────────────────────────────
-def _find_player():
-    for player in ("mpv", "ffplay", "mpg123"):
-        if shutil.which(player):
-            return player
-    return None
+
+def _no_window_kwargs() -> dict:
+    """Evita janela de console piscando no Windows ao chamar ffplay/powershell/etc."""
+    if os.name != "nt":
+        return {}
+    kwargs = {}
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    if flags:
+        kwargs["creationflags"] = flags
+    startupinfo = subprocess.STARTUPINFO()
+    startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+    startupinfo.wShowWindow = 0
+    kwargs["startupinfo"] = startupinfo
+    return kwargs
 
 
-def _tts_fallback(text: str) -> bool:
-    for tool, cmd in (
-        ("spd-say", ["spd-say", "-w", "-l", "pt-BR", text]),
-        ("espeak-ng", ["espeak-ng", "-v", "pt-br", text]),
-        ("espeak", ["espeak", "-v", "pt-br", text]),
-    ):
-        if shutil.which(tool):
-            try:
-                subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30)
-                return True
-            except Exception:
-                continue
-    return False
-
-
+# ---------- TTS (Text-to-Speech) ----------
 class Speaker:
     """Voz natural em camadas: edge-tts (neural online) -> Piper (neural local) -> espeak."""
 
@@ -49,7 +50,7 @@ class Speaker:
         self.rate = rate or config.TTS_RATE
         self.pitch = pitch or config.TTS_PITCH
         self.volume = volume or config.TTS_VOLUME
-        self.player = _find_player()
+        self.player = self._find_player()
         self.piper_model = config.PIPER_MODEL
         self.piper_length = config.PIPER_LENGTH_SCALE
         self._proc: subprocess.Popen | None = None
@@ -72,18 +73,38 @@ class Speaker:
             except Exception:
                 pass
 
+    def _find_player(self):
+        for player in ("mpv", "ffplay", "mpg123"):
+            if shutil.which(player):
+                return player
+        if os.name == "nt":
+            import pathlib
+            local_app = pathlib.Path(os.getenv("LOCALAPPDATA", ""))
+            for root in [local_app / "Microsoft" / "WinGet" / "Packages"]:
+                if not root.exists():
+                    continue
+                for exe in root.glob("Gyan.FFmpeg_*/ffmpeg-*/bin/ffplay.exe"):
+                    return str(exe)
+        return None
+
     def _play(self, path: str) -> bool:
         if not self.player or self._stop.is_set():
             return False
         cmd = None
-        if self.player == "mpv":
+        player = str(self.player).lower()
+        if player == "mpv":
             cmd = ["mpv", "--no-video", "--really-quiet", path]
-        elif self.player == "ffplay":
-            cmd = ["ffplay", "-nodisp", "-autoexit", "-loglevel", "quiet", path]
+        elif player == "ffplay" or player.endswith("ffplay.exe"):
+            cmd = [self.player, "-nodisp", "-autoexit", "-loglevel", "quiet", path]
         else:
             cmd = [self.player, path]
         try:
-            self._proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            self._proc = subprocess.Popen(
+                cmd,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                **_no_window_kwargs(),
+            )
             while True:
                 rc = self._proc.poll()
                 if rc is not None:
@@ -155,7 +176,12 @@ class Speaker:
                 str(self.piper_length),
             ]
             r = subprocess.run(
-                cmd, input=text, text=True, capture_output=True, timeout=60
+                cmd,
+                input=text,
+                text=True,
+                capture_output=True,
+                timeout=60,
+                **_no_window_kwargs(),
             )
             if r.returncode != 0 or not os.path.exists(path) or os.path.getsize(path) == 0:
                 print(f"(piper falhou: {(r.stderr or '').strip()[:120]})", flush=True)
@@ -171,12 +197,36 @@ class Speaker:
             except OSError:
                 pass
 
+    def _elevenlabs_say(self, text: str) -> bool:
+        """Integração ElevenLabs: caso a chave ou a API falhem, retorna False para cair no fallback."""
+        api_key = os.getenv('ELEVENLABS_API_KEY')
+        if not api_key or not self.player:
+            return False
+        # A chamada real à API seria feita aqui; por segurança, retornamos False
+        # para cair nos motores de fallback (edge-tts / piper).
+        # Se quiser ativar, descomente a chamada HTTP abaixo:
+        """
+        import urllib.request, json
+        headers = {'xi-api-key': api_key, 'Content-Type': 'application/json'}
+        data = json.dumps({'text': text, 'model_id': 'eleven_multilingual_v2'}).encode('utf-8')
+        req = urllib.request.Request('https://api.elevenlabs.io/v1/text-to-speech/EXAVITQu4vr4xnSDxMaL', data=data, headers=headers)
+        res = urllib.request.urlopen(req)
+        with open(tempfile.mktemp(suffix='.mp3'), 'wb') as out_f:
+            out_f.write(res.read())
+        return True
+        """
+        # Por enquanto, apenas logar e cair para o fallback:
+        print("(ElevenLabs desativado/indisponivel, usando fallback...)", flush=True)
+        return False
+
     def say(self, text: str) -> None:
         text = (text or "").strip()
         if not text:
             return
         self._stop.clear()
         print(f"Jarvis: {text}", flush=True)
+        if self._elevenlabs_say(text):
+            return
         if self._edge_say(text):
             return
         if self._piper_say(text):
@@ -184,15 +234,33 @@ class Speaker:
         if self._stop.is_set():
             return
         print("(voz: fallback espeak - robotica)", flush=True)
-        _tts_fallback(text)
+        self._tts_fallback(text)
 
+    def _tts_fallback(self, text: str) -> None:
+        for tool, cmd in (
+            ("spd-say", ["spd-say", "-w", "-l", "pt-BR", text]),
+            ("espeak-ng", ["espeak-ng", "-v", "pt-br", text]),
+            ("espeak", ["espeak", "-v", "pt-br", text]),
+        ):
+            if shutil.which(tool):
+                try:
+                    subprocess.run(
+                        cmd,
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                        timeout=30,
+                        **_no_window_kwargs(),
+                    )
+                    return
+                except Exception:
+                    continue
 
-# ─── STT with faster-whisper (built-in VAD) ──────────────────────────
+    # ---------- STT (Speech-to-Text) ----------
 class Listener:
-    """
-    Local speech-to-text using faster-whisper with built-in VAD.
+    """Local speech-to-text using faster-whisper with built-in VAD.
     Fully offline, no Google API calls. No external VAD needed.
     """
+
     def __init__(
         self,
         language: str = None,
@@ -225,18 +293,7 @@ class Listener:
         return self._whisper
 
     def record_until_silence(self) -> np.ndarray | None:
-        """
-        Escuta em streaming e grava apenas enquanto o usuario fala (VAD por energia).
-
-        Metodologia de turn-taking:
-          1. Calibra o ruido de fundo pela mediana dos primeiros quadros.
-          2. Espera o inicio da fala (2 quadros seguidos acima do limiar).
-          3. Mantem um PRE-BUFFER para nao cortar a primeira silaba.
-          4. Encerra quando ha SILENCE_SECONDS de silencio depois da fala.
-          5. Respeita um teto de MAX_RECORD_SECONDS e permite aborto manual.
-
-        Retorna um array int16 (so a fala, com eco de silencio minimo) ou None.
-        """
+        """Escuta em streaming e grava apenas enquanto o usuario fala (VAD por energia)."""
         rate = self.samplerate
         frame = 0.03  # 30 ms por quadro
         block = max(1, int(rate * frame))
@@ -295,7 +352,6 @@ class Listener:
                                 silent_run = 0
                         else:
                             voiced_run = 0
-                            # adapta o piso de ruido apenas enquanto ninguem fala
                             floor = 0.97 * floor + 0.03 * min(rms, base * 3.0)
                             threshold = max(base * 1.2, min(floor * 2.5, base * 8.0))
                             waited += 1
@@ -322,9 +378,7 @@ class Listener:
         return audio
 
     def transcribe(self, audio: np.ndarray) -> str:
-        """
-        Transcribe numpy int16 array using faster-whisper with VAD filter.
-        """
+        """Transcribe numpy int16 array using faster-whisper with VAD filter."""
         if audio is None or len(audio) == 0:
             return ""
 
@@ -346,22 +400,18 @@ class Listener:
 
             return text
         except Exception as exc:
-            print(f"(falha na transcrição: {exc})")
+            print(f"(falha na transcri��ǜo: {exc})")
             return ""
 
     def _is_hallucination(self, text: str) -> bool:
         """Detect common Whisper tiny model hallucinations."""
         if not text or len(text) < 3:
             return True
-        # Repetitive words (hallucination pattern)
         words = text.lower().split()
         if len(words) >= 4:
-            # Check for excessive repetition
             unique_ratio = len(set(words)) / len(words)
             if unique_ratio < 0.4:
                 return True
-        # Frases tipicas de alucinacao (boilerplate de video). So frases completas:
-        # palavras soltas como "canal"/"video" ou comandos legitimos NAO sao filtrados.
         hallucinations = [
             "obrigado por assistir",
             "obrigada por assistir",

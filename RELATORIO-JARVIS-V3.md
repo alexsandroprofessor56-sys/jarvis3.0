@@ -55,6 +55,6 @@ O Jarvis foi estruturado como um assistente inteligente modular, multiplataforma
 
 ## 5. Publicação e Instalação (GitHub & Multiplataforma)
 
-* **Repositório GitHub:** `https://github.com/alexsandroprofessor56-sys/jarvis3.0`
-* **Segurança de Dados:** Dados pessoais (`credentials.json`, `memory.json`, `reminders.json`, biometria `voiceprints/`) protegidos localmente via `.gitignore`.
+* **Repositório GitHub:** Configure o seu proprio repositorio (fork/clone).
+* **Segurança de Dados:** Dados pessoais (`credentials.json`, `memory.json`, `reminders.json`, biometria `voiceprints/`) protegidos localmente via `.gitignore`. Cada usuario deve gerar suas proprias credenciais.
 * **Instaladores:** `install.sh` (Linux/macOS) e `install.bat` (Windows).

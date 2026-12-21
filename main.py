@@ -1,6 +1,7 @@
 import re
 import sys
 import time
+import multiprocessing
 
 import config
 from jarvis.brain import Jarvis
@@ -123,4 +124,5 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    multiprocessing.freeze_support()
     main()

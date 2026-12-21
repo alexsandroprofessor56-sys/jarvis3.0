@@ -1,4 +1,5 @@
-import json
+﻿import json
+import time
 
 import config
 from jarvis import memory as jarvis_memory, safety, tools
@@ -14,6 +15,7 @@ PROVIDER_ERROR_HINTS = (
     "exhausted",
     "401",
     "403",
+    "404",
     "429",
     "billing",
     "exceeded",
@@ -27,6 +29,12 @@ PROVIDER_ERROR_HINTS = (
     "503",
     "504",
     "overloaded",
+    "not found",
+    "model not found",
+    "does not support tools",
+    "tool use is not supported",
+    "tools are not supported",
+    "tool calling is not supported",
 )
 
 EMPTY_REPLY = "Fiz a acao, mas nao tenho uma resposta para falar."
@@ -50,7 +58,7 @@ class Jarvis:
 
         self._openai = OpenAI
         self.confirm = confirm
-        self.max_steps = 8
+        self.max_steps = int(getattr(config, "MAX_STEPS", 15) or 15)
         self._tool_ran = False
         self._provider_index = 0
         self._provider = config.PROVIDERS[0]
@@ -70,10 +78,11 @@ class Jarvis:
         return [{"role": "system", "content": prompt}]
 
     def _make_client(self, provider):
+        timeout = float(getattr(config, "LLM_TIMEOUT", 180.0) or 180.0)
         return self._openai(
             base_url=provider["base_url"],
             api_key=provider["api_key"],
-            timeout=90.0,
+            timeout=timeout,
             max_retries=0,
         )
 
@@ -114,17 +123,33 @@ class Jarvis:
         result = {"role": "assistant", "content": message.content or ""}
         calls = getattr(message, "tool_calls", None) or []
         if calls:
-            result["tool_calls"] = [
-                {
-                    "id": call.id,
-                    "type": "function",
-                    "function": {
-                        "name": call.function.name,
-                        "arguments": call.function.arguments or "{}",
-                    },
-                }
-                for call in calls
-            ]
+            serialized = []
+            for call in calls:
+                # Preserva campos extras (ex.: thought_signature do Gemini) para
+                # evitar erro 400 ao reenviar tool_calls no turno seguinte.
+                if hasattr(call, "model_dump"):
+                    item = call.model_dump(exclude_none=True)
+                    fn = item.get("function") or {}
+                    src_fn = getattr(call, "function", None)
+                    fn.setdefault("name", getattr(src_fn, "name", "") or "")
+                    fn.setdefault("arguments", (getattr(src_fn, "arguments", "") or "{}"))
+                    item["function"] = fn
+                    item.setdefault("id", getattr(call, "id", ""))
+                    item.setdefault("type", getattr(call, "type", "function") or "function")
+                else:
+                    item = {
+                        "id": getattr(call, "id", ""),
+                        "type": getattr(call, "type", "function") or "function",
+                        "function": {
+                            "name": getattr(getattr(call, "function", None), "name", ""),
+                            "arguments": getattr(getattr(call, "function", None), "arguments", "") or "{}",
+                        },
+                    }
+                    extra = getattr(call, "extra_content", None)
+                    if extra:
+                        item["extra_content"] = extra
+                serialized.append(item)
+            result["tool_calls"] = serialized
         return result
 
     def _messages_for_provider(self):
@@ -192,7 +217,23 @@ class Jarvis:
         self._messages.append({"role": "user", "content": text})
         steps = 0
         while True:
-            response = self._request()
+            try:
+                response = self._request()
+            except Exception as exc:
+                # Alguns modelos locais (ex.: gemma2 no Ollama) nao suportam tools.
+                # Se ainda nao executamos nenhuma tool, desliga tools neste provider
+                # e tenta novamente em modo texto puro.
+                if (
+                    (not self._tool_ran)
+                    and steps == 0
+                    and self._provider.get("tools", True)
+                    and ("does not support tools" in str(exc).lower() or "tool" in str(exc).lower() and "support" in str(exc).lower())
+                ):
+                    self._provider["tools"] = False
+                    print(f"(provedor {self._provider['name']} sem suporte a tools; usando modo texto)")
+                    response = self._request()
+                else:
+                    raise
             message = response.choices[0].message
             self._messages.append(self._assistant_message(message))
 
@@ -223,22 +264,39 @@ class Jarvis:
                     }
                 )
 
+    @staticmethod
+    def _is_rate_limited(exc: Exception) -> bool:
+        msg = str(exc).lower()
+        return "429" in msg or "rate limit" in msg or "too many requests" in msg or "resource_exhausted" in msg or "quota" in msg
+
     def respond(self, text: str) -> str:
         text = (text or "").strip()
         if not text:
             return ""
         self._tool_ran = False
         start = len(self._messages)
-        try:
-            return self._respond_once(text)
-        except Exception as exc:
-            # Se uma ferramenta ja executou, nao repete em outro provedor:
-            # evitamos duplicar efeitos colaterais (comandos, arquivos, etc.).
-            if self._tool_ran or not _looks_like_provider_error(exc):
-                raise
-            del self._messages[start:]
+        rate_limit_tries = 0
+        while True:
+            try:
+                return self._respond_once(text)
+            except Exception as exc:
+                # Se uma ferramenta ja executou, nao repete em outro provedor:
+                # evitamos duplicar efeitos colaterais (comandos, arquivos, etc.).
+                if self._tool_ran or not _looks_like_provider_error(exc):
+                    raise
+                del self._messages[start:]
 
-            while self._rotate_provider():
+                # 429/quota: espera curta e tenta de novo no mesmo provedor antes de trocar
+                if self._is_rate_limited(exc) and rate_limit_tries < 2:
+                    rate_limit_tries += 1
+                    wait_s = 2 * rate_limit_tries
+                    print(f"(rate limit/quota no provedor {self._provider['name']}; tentando de novo em {wait_s}s)")
+                    time.sleep(wait_s)
+                    continue
+
+                if not self._rotate_provider():
+                    raise exc
+
                 previous = config.PROVIDERS[self._provider_index - 1]["name"]
                 print(
                     f"(provedor {previous} falhou; tentando "
@@ -246,11 +304,7 @@ class Jarvis:
                 )
                 self._tool_ran = False
                 start = len(self._messages)
-                try:
-                    return self._respond_once(text)
-                except Exception as next_exc:
-                    if self._tool_ran or not _looks_like_provider_error(next_exc):
-                        raise
-                    del self._messages[start:]
-                    exc = next_exc
-            raise exc
+                rate_limit_tries = 0
+
+
+

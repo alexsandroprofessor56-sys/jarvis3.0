@@ -88,11 +88,11 @@ def test_memory_store(tmp_path, monkeypatch):
     import jarvis.memory as mem
     monkeypatch.setattr(config, "BASE_DIR", tmp_path)
     assert "vazia" in mem.list_memory().lower()
-    msg = mem.add_fact("Usuario se chama Alexsandro")
+    msg = mem.add_fact("Usuario se chama Teste")
     assert "Salvo" in msg
-    assert "Alexsandro" in mem.list_memory()
-    assert "Alexsandro" in mem.context_block()
-    assert "Removi" in mem.forget("Alexsandro")
+    assert "Teste" in mem.list_memory()
+    assert "Teste" in mem.context_block()
+    assert "Removi" in mem.forget("Teste")
     assert "vazia" in mem.list_memory().lower()
 
 

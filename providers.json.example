@@ -1,32 +1,39 @@
 [
   {
-    "name": "nvidia",
-    "base_url": "https://integrate.api.nvidia.com/v1",
-    "api_key": "nvapi-...",
-    "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
-    "codegen_model": "nvidia/nemotron-3.5-lightning-30b-a3b",
-    "tools": true
-  },
-  {
     "name": "gemini",
     "base_url": "https://generativelanguage.googleapis.com/v1beta/openai/",
-    "api_key": "AQ....",
+    "api_key": "SUA_CHAVE_GEMINI_AQUI",
     "model": "gemini-2.5-flash",
     "codegen_model": "gemini-2.5-flash",
     "tools": true
   },
   {
+    "name": "nvidia",
+    "base_url": "https://integrate.api.nvidia.com/v1",
+    "api_key": "SUA_CHAVE_NVIDIA_AQUI",
+    "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+    "codegen_model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+    "tools": true
+  },
+  {
     "name": "openrouter",
     "base_url": "https://openrouter.ai/api/v1",
-    "api_key": "sk-or-v1-...",
+    "api_key": "SUA_CHAVE_OPENROUTER_AQUI",
     "model": "openai/gpt-4o-mini",
     "tools": true
   },
   {
     "name": "groq",
     "base_url": "https://api.groq.com/openai/v1",
-    "api_key": "gsk_...",
+    "api_key": "SUA_CHAVE_GROQ_AQUI",
     "model": "llama-3.3-70b-versatile",
+    "tools": true
+  },
+  {
+    "name": "gemma_local",
+    "base_url": "http://localhost:11434/v1",
+    "api_key": "ollama",
+    "model": "hermes3",
     "tools": true
   }
 ]

@@ -1,8 +1,8 @@
 import config
-from . import _ctx, appbuilder, fs, google_workspace, memory, power, reminders, shell, system, web, web_read
+from . import _ctx, appbuilder, fs, google_workspace, memory, power, reminders, shell, system, web, web_read, window_control
 from jarvis.plugins import load_dynamic_plugins
 
-MODULES = [shell, fs, web, power, system, appbuilder, memory, reminders, web_read, google_workspace]
+MODULES = [shell, fs, web, power, system, appbuilder, memory, reminders, web_read, google_workspace, window_control]
 
 # Carregar plugins dinamicos da pasta plugins/
 try:

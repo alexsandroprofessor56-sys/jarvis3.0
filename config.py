@@ -1,4 +1,4 @@
-import json
+﻿import json
 import os
 import re
 from pathlib import Path
@@ -147,6 +147,7 @@ MODEL = PROVIDERS[0]["model"] if PROVIDERS else GEMINI_MODEL
 CODEGEN_MODEL = PROVIDERS[0]["codegen_model"] if PROVIDERS else GEMINI_CODEGEN_MODEL
 
 WAKE_WORD = os.getenv("JARVIS_WAKE_WORD", "jarvis").strip().lower()
+WAKE_WORD_PHRASE = " ".join(WAKE_WORD.split())
 WAKE_WORD_ENABLED = os.getenv("JARVIS_WAKE_WORD_ENABLED", "1").strip().lower() in (
     "1",
     "true",
@@ -185,9 +186,8 @@ AUTONOMOUS = os.getenv("JARVIS_AUTONOMOUS", "0").strip().lower() in (
     "on",
 )
 SUDO_PASSWORD = os.getenv("JARVIS_SUDO_PASSWORD", "").strip()
-AUDIT_LOG = Path(
-    os.path.expanduser(os.getenv("JARVIS_AUDIT_LOG", str(BASE_DIR / "audit.log")))
-)
+# AUDIT_LOG corrigido para caminho relativo ao projeto
+AUDIT_LOG = BASE_DIR / "audit.log"
 
 LANGUAGE = os.getenv("JARVIS_LANGUAGE", "pt-BR").strip()
 TTS_VOICE = os.getenv("JARVIS_VOICE", "pt-BR-FranciscaNeural").strip()
@@ -195,12 +195,7 @@ TTS_RATE = os.getenv("JARVIS_RATE", "-3%").strip()
 TTS_PITCH = os.getenv("JARVIS_PITCH", "-2Hz").strip()
 TTS_VOLUME = os.getenv("JARVIS_VOLUME", "+0%").strip()
 
-PIPER_MODEL = os.path.expanduser(
-    os.getenv(
-        "JARVIS_PIPER_MODEL",
-        "~/.local/share/piper/voices/pt_BR-faber-medium.onnx",
-    ).strip()
-)
+PIPER_MODEL = Path(os.getenv("JARVIS_PIPER_MODEL", "~/.local/share/piper/voices/pt_BR-faber-medium.onnx")).expanduser()
 PIPER_LENGTH_SCALE = os.getenv("JARVIS_PIPER_LENGTH_SCALE", "1.05").strip()
 
 HOME = Path.home()
@@ -219,6 +214,16 @@ WHISPER_DEVICE = os.getenv("JARVIS_WHISPER_DEVICE", "cpu").strip()
 WHISPER_COMPUTE_TYPE = os.getenv("JARVIS_WHISPER_COMPUTE", "int8").strip()
 WHISPER_PROMPT = os.getenv("JARVIS_WHISPER_PROMPT", "").strip()
 
+# Timeout das chamadas ao provedor de IA (local pode demorar no 1o carregamento)
+LLM_TIMEOUT = _env_float("JARVIS_LLM_TIMEOUT", 180.0)
+
+# Limite de passos de ferramentas por pedido (tarefas por etapas)
+try:
+    MAX_STEPS = int(os.getenv("JARVIS_MAX_STEPS", "15").strip() or "15")
+except Exception:
+    MAX_STEPS = 15
+
+
 # ---- Biometria de voz (speaker verification) ----
 VOICE_AUTH_ENABLED = os.getenv("JARVIS_VOICE_AUTH_ENABLED", "0").strip().lower() in (
     "1",
@@ -230,15 +235,9 @@ VOICE_AUTH_THRESHOLD = _env_float("JARVIS_VOICE_AUTH_THRESHOLD", 0.25)
 VOICE_AUTH_MODEL = os.getenv(
     "JARVIS_VOICE_AUTH_MODEL", "speechbrain/spkrec-ecapa-voxceleb"
 ).strip()
-VOICE_AUTH_MODEL_DIR = os.path.expanduser(
-    os.getenv(
-        "JARVIS_VOICE_AUTH_MODEL_DIR",
-        str(Path.home() / ".cache" / "jarvis" / "spkrec-ecapa-voxceleb"),
-    ).strip()
-)
-VOICEPRINT_DIR = os.path.expanduser(
-    os.getenv("JARVIS_VOICEPRINT_DIR", str(BASE_DIR / "voiceprints")).strip()
-)
+VOICE_AUTH_MODEL_DIR = Path(os.getenv("JARVIS_VOICE_AUTH_MODEL_DIR", str(BASE_DIR / ".cache" / "spkrec-ecapa-voxceleb"))).expanduser()
+
+VOICEPRINT_DIR = Path(os.getenv("JARVIS_VOICEPRINT_DIR", str(BASE_DIR / "voiceprints"))).expanduser()
 VOICE_AUTH_ENROLL_SAMPLES = _env_int("JARVIS_VOICE_AUTH_ENROLL_SAMPLES", 3)
 VOICE_AUTH_ENROLL_SECONDS = _env_float("JARVIS_VOICE_AUTH_ENROLL_SECONDS", 4.0)
 
@@ -263,7 +262,7 @@ def is_exit(text: str) -> bool:
         return False
     return any(re.search(r"\b" + re.escape(w) + r"\b", low) for w in EXIT_WORDS)
 
-SYSTEM_PROMPT = """Voce e Jarvis, o assistente pessoal de voz do Alexsandro, rodando no Linux (Kali/XFCE).
+SYSTEM_PROMPT = """Voce e Jarvis, o assistente pessoal de voz do usuario, rodando no computador dele.
 
 Regras de fala:
 - Responda em portugues do Brasil, curto e direto. Voce esta falando, nao escrevendo.
@@ -294,6 +293,7 @@ DANGEROUS_COMMAND_PATTERNS = [
     r"\bmkfs",
     r"\bdd\b.*\bof=",
     r"\bshutdown\b",
+    r"\bshutdown\s+/[sri]\b",
     r"\breboot\b",
     r"\bpoweroff\b",
     r"\bhalt\b",
@@ -305,3 +305,5 @@ DANGEROUS_COMMAND_PATTERNS = [
     r"\bfdisk\b",
     r"\bparted\b",
 ]
+
+

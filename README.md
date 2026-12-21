@@ -2,6 +2,8 @@
 
 O **Jarvis** é um assistente inteligente com suporte a voz (ASR/TTS), visão computacional, navegação web autônoma, gerenciamento de lembretes, memória persistente e integração com Google Workspace e Telegram. Funciona nativamente em **Linux** e **Windows**.
 
+> 📖 **NOVO USUÁRIO:** Comece pelo **[COMO_CONFIGURAR.md](COMO_CONFIGURAR.md)** — guia completo para configurar suas próprias chaves de API e credenciais. O projeto foi entregue limpo, sem nenhuma credencial do desenvolvedor anterior.
+
 ---
 
 ## 🚀 Instalação Rápida (GitHub)

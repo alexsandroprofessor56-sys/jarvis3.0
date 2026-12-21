@@ -1,4 +1,4 @@
-"""J.A.R.V.I.S - HUD Arc Core interface (PyQt6).
+﻿"""J.A.R.V.I.S - HUD Arc Core interface (PyQt6).
 
 Interface holografica que integra o cerebro (Gemini), voz (Whisper + edge-tts),
 ferramentas (terminal, arquivos, navegador, energia, sistema, criar apps) e as
@@ -13,6 +13,7 @@ import queue
 import re
 import shutil
 import subprocess
+import sys
 import threading
 import time
 import unicodedata
@@ -279,14 +280,27 @@ class HudBackground(QWidget):
 # --------------------------------------------------------------------------
 # Conversation worker (threaded brain + voice)
 # --------------------------------------------------------------------------
-# Palavra-chave "Jarvis": comparacao fonetica por token (difflib).
-# O Whisper ouve variacoes: Jarvis, Jervis, Jorvis, Jornis, Jardim, Jardiz, Javez.
-#  - Ratio >= 0.75 -> forte, aceita em qualquer posicao.
-#  - 0.65..0.75    -> ambiguo (ex.: "jardim"), so no inicio ou apos saudacao.
-#  (0.65 separa as variacoes reais de palavras comuns como "jornais" = 0.615)
+# Palavra-chave configuravel (JARVIS_WAKE_WORD). Para frases, usa match por tokens.
+import unicodedata
 _GREETINGS = {"ei", "oi", "ola", "hey", "ok", "e", "opa"}
 _WAKE_BLOCK = {"jarbas"}
 _WAKE_TARGET = "jarvis"
+_WAKE_PHRASE = ""
+
+# Definição das variáveis que estavam faltando para evitar NameError
+_fold = lambda phrase: unicodedata.normalize("NFKD", phrase).encode("ascii", "ignore").decode().lower().strip()
+_TOKEN_RE = re.compile(r'\b\w+\b') # Padrão para encontrar tokens/ palavras na frase
+
+
+def _configure_wake_word(word: str) -> None:
+    global _WAKE_TARGET, _WAKE_PHRASE
+    phrase = " ".join((word or "jarvis").strip().lower().split()) or "jarvis"
+    _WAKE_PHRASE = phrase
+    tokens = _TOKEN_RE.findall(_fold(phrase))
+    _WAKE_TARGET = " ".join(tokens) if tokens else phrase
+
+
+_configure_wake_word(getattr(config, "WAKE_WORD", "jarvis"))
 _PAUSE_WORDS = {
     "pausa",
     "pausar",
@@ -341,7 +355,7 @@ _ACTIVATE_PHRASES = {
     "acorda jarvis",
     "acorda",
 }
-_TOKEN_RE = re.compile(r"[0-9A-Za-zÀ-ÿ]+")
+_TOKEN_RE = re.compile(r"[0-9A-Za-z\u00C0-\u00FF]+")
 
 
 def _fold(s: str) -> str:
@@ -429,6 +443,7 @@ class JarvisWorker(QThread):
         self._ui_active = False
         self._active = bool(getattr(config, "START_ACTIVE", False))
         self._last_reply = ""
+        self._pause_cooldown_until = 0.0
 
     # --- API chamada pela GUI (main thread) ---
     def submit_text(self, text: str):
@@ -617,12 +632,14 @@ class JarvisWorker(QThread):
     def _activate(self, speak: bool = True):
         with self._lock:
             self._active = True
+        self._pause_cooldown_until = time.monotonic() + 4.0
         self.activated.emit()
         if speak:
             reply = "Sim, Alex? Pode falar."
             self.message.emit("jarvis", reply)
             self.status.emit("speaking")
             self.say(reply)
+            self._pause_cooldown_until = time.monotonic() + 2.5
             with self._lock:
                 listening = self._listening
             self.status.emit("listening" if listening else "idle")
@@ -687,6 +704,10 @@ class JarvisWorker(QThread):
 
         if found:
             if rest and _is_pause(rest):
+                # "Jarvis, pausa" explicito: respeita mesmo logo apos ativar.
+                if time.monotonic() < self._pause_cooldown_until:
+                    print("(pausa ignorada: cooldown apos ativacao)", flush=True)
+                    return
                 self._pause()
                 return
             if rest and _is_activate(rest):
@@ -703,6 +724,7 @@ class JarvisWorker(QThread):
                     self.message.emit("jarvis", reply)
                     self.status.emit("speaking")
                     self.say(reply)
+                    self._pause_cooldown_until = time.monotonic() + 2.5
                     with self._lock:
                         listening = self._listening
                     self.status.emit("listening" if listening else "idle")
@@ -723,6 +745,11 @@ class JarvisWorker(QThread):
             # dito sozinho ("pausa", "para", "pode parar"...): pausa de verdade,
             # mesmo sem a palavra-chave, e sem encerrar o programa.
             if _is_pause(text):
+                # evita falso-positivo de STT logo apos a ativacao (o TTS/eco
+                # pode ser ouvido como "para" e fechar a interface sem querer)
+                if time.monotonic() < self._pause_cooldown_until:
+                    print("(pausa ignorada: cooldown apos ativacao)", flush=True)
+                    return
                 self._pause()
                 return
             if not self._voice_authorized(audio):
@@ -769,6 +796,8 @@ class JarvisWorker(QThread):
         text = (text or "").strip()
         if text:
             self._last_reply = text
+            # janela de protecao: evita o proprio TTS ser ouvido como "pausa/parar"
+            self._pause_cooldown_until = time.monotonic() + max(2.0, min(5.0, len(text) * 0.04))
         try:
             if self.speaker:
                 self.speaker.say(text)
@@ -1057,18 +1086,21 @@ class JarvisWindow(QMainWindow):
         try:
             if self.isMinimized():
                 self.showNormal()
-            if not self.isVisible():
-                self.show()
+            self.show()
         except Exception:
             pass
         # nativo primeiro (evita o timestamp de foco "velho" do Qt bloquear o WM)
         self._force_front_native()
         try:
+            self.setWindowState(self.windowState() & ~Qt.WindowState.WindowMinimized | Qt.WindowState.WindowActive)
             self.raise_()
+            self.activateWindow()
             self.input.setFocus()
             self.core.set_state("listening")
         except Exception:
             pass
+        # No Windows, um segundo passe apos o evento ajuda a trazer a janela
+        QTimer.singleShot(120, self._force_front_native)
         try:
             self.worker.set_ui_active(True)
         except Exception:
@@ -1080,7 +1112,19 @@ class JarvisWindow(QMainWindow):
         xdotool = shutil.which("xdotool")
         wmctrl = shutil.which("wmctrl")
         if not xdotool and not wmctrl:
-            print("(front: wmctrl/xdotool ausentes)", flush=True)
+            # Windows/macOS (ou Linux sem wmctrl/xdotool): usa Qt nativo.
+            try:
+                if sys.platform == "win32":
+                    import ctypes
+                    hwnd = int(self.winId())
+                    user32 = ctypes.windll.user32
+                    SW_RESTORE = 9
+                    user32.ShowWindow(hwnd, SW_RESTORE)
+                    user32.SetForegroundWindow(hwnd)
+                self.raise_()
+                self.activateWindow()
+            except Exception:
+                pass
             return
         ids = []
         try:
@@ -1198,7 +1242,10 @@ class JarvisWindow(QMainWindow):
             try:
                 cpu = psutil.cpu_percent(interval=None)
                 mem = psutil.virtual_memory().percent
-                du = psutil.disk_usage("/")
+                disk_root = os.path.abspath(os.sep)
+                if os.name == "nt":
+                    disk_root = os.environ.get("SystemDrive", "C:") + "\\"
+                du = psutil.disk_usage(disk_root)
                 self.stats.setText(
                     f"CPU {cpu:3.0f}%   MEM {mem:3.0f}%   DISCO {du.percent:3.0f}%   {clock}"
                 )
@@ -1332,8 +1379,29 @@ class JarvisWindow(QMainWindow):
         event.accept()
 
 
+def _acquire_gui_single_instance(name: str = "Local\\JarvisGuiMutex") -> bool:
+    if os.name != "nt":
+        return True
+    try:
+        import ctypes
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.CreateMutexW.argtypes = [ctypes.c_void_p, ctypes.c_bool, ctypes.c_wchar_p]
+        kernel32.CreateMutexW.restype = ctypes.c_void_p
+        handle = kernel32.CreateMutexW(None, False, name)
+        _acquire_gui_single_instance._handle = handle  # type: ignore[attr-defined]
+        err = ctypes.get_last_error()
+        if not handle:
+            return True
+        return err != 183
+    except Exception:
+        return True
+
+
 def main(argv=None):
     argv = list(argv or [])
+    if not _acquire_gui_single_instance():
+        print("Outra instancia do Jarvis GUI ja esta rodando. Saindo.")
+        return 0
     app = QApplication(argv)
     app.setQuitOnLastWindowClosed(False)
     font = QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont)
@@ -1370,3 +1438,10 @@ def main(argv=None):
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+
+
+
+
+
+

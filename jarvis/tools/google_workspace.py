@@ -1,9 +1,27 @@
-import json
+﻿import json
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 import config
+
+
+def _no_window_kwargs() -> dict:
+    if os.name != "nt":
+        return {}
+    kwargs = {}
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    if flags:
+        kwargs["creationflags"] = flags
+    try:
+        startupinfo = subprocess.STARTUPINFO()
+        startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+        startupinfo.wShowWindow = 0
+        kwargs["startupinfo"] = startupinfo
+    except Exception:
+        pass
+    return kwargs
 
 NAME = "google_workspace"
 
@@ -77,7 +95,13 @@ DEFAULT_SCRIPT = Path.home() / ".hermes/skills/.archive/google-workspace/scripts
 
 def _script() -> Path:
     p = os.getenv("JARVIS_GOOGLE_API_SCRIPT", "").strip()
-    return Path(os.path.expanduser(p)) if p else DEFAULT_SCRIPT
+    if p:
+        return Path(os.path.expanduser(p))
+    # Fallback: script local no projeto
+    local = Path(getattr(config, "BASE_DIR", Path.cwd())) / "google_api.py"
+    if local.exists():
+        return local
+    return DEFAULT_SCRIPT
 
 
 def _safe_path(raw: str) -> str:
@@ -111,12 +135,16 @@ def _run(cmd: list[str]) -> str:
     script = _script()
     if not script.exists():
         return f"Script Google Workspace nao encontrado: {script}"
+    python_exe = os.getenv("JARVIS_PYTHON", "").strip() or sys.executable or "python"
     try:
         r = subprocess.run(
-            ["/usr/bin/python3", str(script)] + cmd,
+            [python_exe, str(script)] + cmd,
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=45,
+            **_no_window_kwargs(),
         )
     except Exception as exc:
         return f"Falha ao executar integracao Google: {exc}"
@@ -366,3 +394,5 @@ def run(args: dict) -> str:
         return _run(["docs", "append", did, "--text", text])
 
     return "Acao nao implementada."
+
+

@@ -1,10 +1,10 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 """Pre-visualiza vozes neurais para escolher a mais natural.
 
 Uso:
-    .venv/bin/python voice_preview.py           # gera amostras em voice_samples/
-    .venv/bin/python voice_preview.py --play    # gera e toca todas em sequencia
-    .venv/bin/python voice_preview.py --play pt-BR-ThalitaNeural
+    python voice_preview.py           # gera amostras em voice_samples/
+    python voice_preview.py --play    # gera e toca todas em sequencia
+    python voice_preview.py --play pt-BR-ThalitaNeural
 
 Depois de escolher, coloque o nome em JARVIS_VOICE no .env.
 """
@@ -14,6 +14,7 @@ import os
 import shutil
 import subprocess
 import sys
+from pathlib import Path
 
 import config
 
@@ -31,14 +32,51 @@ EDGE_VOICES = [
 OUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "voice_samples")
 
 
+def _no_window_kwargs() -> dict:
+    if os.name != "nt":
+        return {}
+    kwargs = {}
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    if flags:
+        kwargs["creationflags"] = flags
+    try:
+        startupinfo = subprocess.STARTUPINFO()
+        startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+        startupinfo.wShowWindow = 0
+        kwargs["startupinfo"] = startupinfo
+    except Exception:
+        pass
+    return kwargs
+
+
+def _find_player() -> str | None:
+    for name in ("mpv", "ffplay", "mpg123"):
+        found = shutil.which(name)
+        if found:
+            return found
+    if os.name == "nt":
+        # tenta ffplay instalado via WinGet (Gyan FFmpeg)
+        local = Path(os.getenv("LOCALAPPDATA", ""))
+        candidates = local / "Microsoft" / "WinGet" / "Packages"
+        if candidates.exists():
+            for exe in candidates.glob("Gyan.FFmpeg_*/ffmpeg-*/bin/ffplay.exe"):
+                return str(exe)
+    return None
+
+
 def _play(path: str) -> None:
-    player = shutil.which("mpv") or shutil.which("ffplay")
+    player = _find_player()
     if not player:
+        print("  (player de audio nao encontrado; instale ffmpeg/mpv)")
         return
-    if player.endswith("mpv"):
-        subprocess.run(["mpv", "--no-video", "--really-quiet", path])
+    player_l = str(player).lower()
+    if player_l.endswith("mpv") or player_l.endswith("mpv.exe"):
+        cmd = [player, "--no-video", "--really-quiet", path]
+    elif "ffplay" in player_l:
+        cmd = [player, "-nodisp", "-autoexit", "-loglevel", "quiet", path]
     else:
-        subprocess.run(["ffplay", "-nodisp", "-autoexit", "-loglevel", "quiet", path])
+        cmd = [player, path]
+    subprocess.run(cmd, **_no_window_kwargs())
 
 
 async def _edge_sample(voice: str) -> str:
@@ -57,7 +95,7 @@ async def _edge_sample(voice: str) -> str:
 
 
 def _piper_sample() -> str:
-    model = config.PIPER_MODEL
+    model = str(config.PIPER_MODEL)
     if not os.path.exists(model):
         return ""
     path = os.path.join(OUT_DIR, "piper_local.wav")
@@ -72,7 +110,7 @@ def _piper_sample() -> str:
         "--length-scale",
         str(config.PIPER_LENGTH_SCALE),
     ]
-    r = subprocess.run(cmd, input=SAMPLE_TEXT, text=True, capture_output=True)
+    r = subprocess.run(cmd, input=SAMPLE_TEXT, text=True, capture_output=True, **_no_window_kwargs())
     return path if r.returncode == 0 and os.path.exists(path) else ""
 
 
@@ -93,7 +131,7 @@ def main() -> int:
             try:
                 path = asyncio.run(_edge_sample(voice))
             except Exception as exc:
-                print(f"  {voice}: FALHA ({str(exc)[:60]})")
+                print(f"  {voice}: FALHA ({str(exc)[:120]})")
                 continue
         if path:
             generated.append((voice, path))
@@ -110,7 +148,7 @@ def main() -> int:
             print(f">> {voice}")
             _play(path)
     else:
-        print("\nPara ouvir: .venv/bin/python voice_preview.py --play")
+        print("\nPara ouvir: python voice_preview.py --play")
     print("\nEscolha e edite JARVIS_VOICE no .env. Ex.: JARVIS_VOICE=pt-BR-FranciscaNeural")
     return 0
 

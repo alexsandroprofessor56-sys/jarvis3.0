@@ -1,0 +1,186 @@
+# 🤖 JARVIS — Guia de Configuração para Novo Usuário
+
+Bem-vindo! Este projeto foi entregue **limpo**, sem nenhuma credencial ou chave de API do desenvolvedor anterior. Você precisa configurar as **suas próprias** chaves para usar o Jarvis.
+
+---
+
+## ⚠️ IMPORTANTE — O que NÃO fazer
+
+- ❌ **Nunca** faça commit do arquivo `.env` no GitHub (ele já está no `.gitignore`)
+- ❌ **Nunca** compartilhe `credentials.json`, `token.json` ou `providers.json`
+- ❌ **Nunca** coloque suas chaves diretamente no código
+- ✅ Cada usuário deve gerar as **suas próprias** chaves e credenciais
+
+---
+
+## 📋 Passo a Passo
+
+### 1️⃣ Instalar Python
+
+- Baixe e instale o Python 3.11+ em https://www.python.org/downloads/
+- **Marque a opção "Add Python to PATH" durante a instalação**
+
+### 2️⃣ Instalar as dependências
+
+**Windows:**
+```cmd
+install_windows.bat
+```
+
+**Linux/macOS:**
+```bash
+chmod +x install.sh
+./install.sh
+```
+
+### 3️⃣ Configurar as chaves de API (`.env`)
+
+Copie o modelo:
+```cmd
+copy .env.example .env        (Windows)
+cp .env.example .env          (Linux/macOS)
+```
+
+Abra o `.env` com um editor de texto e preencha:
+
+#### 🔑 Gemini (OBRIGATÓRIO para o cérebro do Jarvis)
+1. Acesse https://aistudio.google.com/app/apikey
+2. Faça login com sua conta Google
+3. Clique em **"Create API key"**
+4. Copie a chave e cole no `.env`:
+```env
+GEMINI_API_KEY=sua_chave_copiada_aqui
+AI_PROVIDER_ORDER=gemini
+```
+
+#### 🔑 NVIDIA (OPCIONAL — alternativa ao Gemini)
+1. Acesse https://integrate.api.nvidia.com/
+2. Crie uma conta e gere uma API key
+3. Cole no `.env`:
+```env
+NVIDIA_API_KEY=sua_chave_nvidia_aqui
+```
+
+#### 🔑 ElevenLabs (OPCIONAL — voz natural em PT-BR)
+1. Acesse https://elevenlabs.io/
+2. Crie conta e vá em **Profile → API Keys**
+3. Cole no `.env`:
+```env
+ELEVENLABS_API_KEY=sua_chave_elevenlabs_aqui
+```
+
+#### 🤖 Telegram (OPCIONAL — controlar o Jarvis pelo celular)
+1. No Telegram, converse com **@BotFather**
+2. Envie `/newbot` e siga as instruções
+3. Copie o token e cole no `.env`:
+```env
+TELEGRAM_BOT_TOKEN=seu_token_do_bot_aqui
+TELEGRAM_ALLOWED_USERS=seu_id_telegram
+```
+
+> 💡 Para saber seu ID no Telegram, converse com @userinfobot
+
+### 4️⃣ (OPCIONAL) Google Workspace — Gmail, Agenda, Drive
+
+Se quiser que o Jarvis acesse seu Gmail, Calendar, Drive, Sheets e Docs:
+
+1. Acesse https://console.cloud.google.com/
+2. Crie um **novo projeto**
+3. Ative as APIs: Gmail, Calendar, Drive, Sheets, Docs, People
+4. Vá em **Credenciais → Criar Credencial → ID do cliente OAuth**
+5. Escolha **"Aplicativo de desktop"**
+6. Baixe o JSON e **substitua** o arquivo `credentials.json` da pasta
+7. Na primeira execução, faça login com sua conta Google
+8. O arquivo `token.json` será gerado automaticamente
+
+> ⚠️ O `credentials.json` e `token.json` atuais são apenas **modelos vazios**. Substitua pelos seus!
+
+### 5️⃣ (OPCIONAL) Modelo local com Ollama — sem API key
+
+Se preferir **não usar nenhuma chave paga**, use um modelo local:
+
+1. Instale o Ollama: https://ollama.ai
+2. Baixe o modelo: `ollama pull hermes3`
+3. Inicie: `ollama serve`
+4. No `.env`, use:
+```env
+AI_PROVIDER_ORDER=gemma_local
+```
+
+> 💡 O Jarvis também funciona com `gemma_local` como fallback automático quando não há internet.
+
+---
+
+## 🚀 Como Executar
+
+**Modo texto (recomendado para começar):**
+```cmd
+iniciar_jarvis_texto.bat
+```
+```bash
+python main.py --text
+```
+
+**Modo voz (com wake word "Jarvis"):**
+```cmd
+iniciar_jarvis.bat
+```
+```bash
+python main.py --gui
+```
+
+**Modo silencioso (segundo plano, sem janela):**
+- Duplo clique em `Jarvis_Silencioso.vbs`
+
+**Bot do Telegram:**
+```bash
+python telegram_bot.py
+```
+
+Para sair, digite `sair` ou pressione `Ctrl+C`.
+
+---
+
+## 🔧 Verificar instalação
+
+```bash
+python check_env.py
+```
+
+Este comando mostra quais módulos e binários estão instalados.
+
+---
+
+## 📁 Arquivos importantes
+
+| Arquivo | O que é |
+|--------|---------|
+| `.env` | **Suas** chaves de API (NÃO commitar!) |
+| `.env.example` | Modelo com todos os campos |
+| `providers.json` | Configuração dos provedores de IA (gerado localmente) |
+| `providers.json.example` | Modelo de provedores |
+| `credentials.json` | **Seu** OAuth do Google (substituir) |
+| `token.json` | Gerado após primeiro login (NÃO compartilhar) |
+| `memory.json` | Sua memória persistente (começa vazia) |
+| `voiceprints/` | Sua biometria de voz (começa vazia) |
+
+---
+
+## 🆘 Solução de problemas
+
+| Problema | Solução |
+|---------|---------|
+| "Gemini API error" | Verifique se a chave está correta no `.env` |
+| "Web search isn't configured" | Chaves de busca Google são opcionais — pode ignorar |
+| "Ollama not running" | Rode `ollama serve` antes de iniciar |
+| "Model not found" | Rode `ollama pull hermes3` |
+| Microfone não detectado | Verifique permissões do microfone no Windows |
+| Erro ao instalar | Tente `python -m pip install --upgrade pip` |
+
+---
+
+## ✅ Pronto!
+
+Após configurar as chaves, o Jarvis está pronto para uso. A memória começa **vazia** e a biometria de voz será cadastrada na primeira execução (modo voz).
+
+**Divirta-se com seu assistente pessoal! 🎤**

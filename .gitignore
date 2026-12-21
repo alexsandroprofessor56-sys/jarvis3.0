@@ -1,19 +1,42 @@
+# Ambiente virtual
 .venv/
+venv/
+
+# Credenciais e segredos (NUNCA commitar)
 .env
 !.env.example
 providers.json
-__pycache__/
-*.pyc
+!providers.json.example
+credentials.json
+token.json
+*.pem
+*.key
+*.crt
+*_secret*.json
+*_token*.json
+
+# Dados pessoais / estado local
+Downloads/
+*.pdf
+memory.json
+reminders.json
 audit.log
+audit.log.old
 voice_samples/
 voiceprints/
-memory.json
-credentials.json
+voiceprints.db
+chroma_voiceprints/
+*.npy
 google_access_summary.txt
-token.json
+orquestrador.log
 *.log
-audit.log.old
+.orquestrador.lock
+_BACKUP_CREDENCIAIS/
+
+# Python
+__pycache__/
+*.py[cod]
 .pytest_cache/
 .mypy_cache/
-*.py[cod]
-reminders.json
+.coverage
+htmlcov/

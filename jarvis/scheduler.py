@@ -1,15 +1,33 @@
-"""Agendador de tarefas em segundo plano (Daemon / Scheduler) para o Jarvis.
-Verifica lembretes, tarefas pendentes e evita o bloqueio de tela (anime-lock) quando o YouTube/mídia estiver tocando.
+﻿"""Agendador de tarefas em segundo plano (Daemon / Scheduler) para o Jarvis.
+Verifica lembretes, tarefas pendentes e evita o bloqueio de tela (anime-lock) quando o YouTube/mÃ­dia estiver tocando.
 """
 
 from __future__ import annotations
 
+import os
 import subprocess
 import threading
 import time
 from datetime import datetime
 
 from jarvis import reminders
+
+
+def _no_window_kwargs() -> dict:
+    if os.name != "nt":
+        return {}
+    kwargs = {}
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    if flags:
+        kwargs["creationflags"] = flags
+    try:
+        startupinfo = subprocess.STARTUPINFO()
+        startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+        startupinfo.wShowWindow = 0
+        kwargs["startupinfo"] = startupinfo
+    except Exception:
+        pass
+    return kwargs
 
 
 class BackgroundScheduler:
@@ -32,12 +50,12 @@ class BackgroundScheduler:
             self._thread.join(timeout=2.0)
 
     def _check_media_anti_idle(self):
-        """Inibe o bloqueio de tela/screensaver simulando micro-atividade quando o YouTube/mídia esta tocando."""
+        """Inibe o bloqueio de tela/screensaver simulando micro-atividade quando o YouTube/mÃ­dia esta tocando."""
         try:
-            res = subprocess.run(["playerctl", "status"], capture_output=True, text=True, timeout=3)
+            res = subprocess.run(["playerctl", "status"], capture_output=True, text=True, timeout=3, **_no_window_kwargs())
             status = res.stdout.strip().lower()
             if status == "playing":
-                subprocess.run(["xdotool", "mousemove_relative", "--", "0", "0"], capture_output=True)
+                subprocess.run(["xdotool", "mousemove_relative", "--", "0", "0"], capture_output=True, **_no_window_kwargs())
         except Exception:
             pass
 
@@ -54,3 +72,4 @@ class BackgroundScheduler:
                 if self._stop_event.is_set():
                     break
                 time.sleep(1.0)
+

@@ -1,9 +1,27 @@
-import os
+﻿import os
 import re
 import subprocess
 from datetime import datetime
 
 import config
+
+
+def _no_window_kwargs() -> dict:
+    """Evita janela de console piscando no Windows ao chamar PowerShell/comandos."""
+    if os.name != "nt":
+        return {}
+    kwargs = {}
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    if flags:
+        kwargs["creationflags"] = flags
+    try:
+        startupinfo = subprocess.STARTUPINFO()
+        startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+        startupinfo.wShowWindow = 0
+        kwargs["startupinfo"] = startupinfo
+    except Exception:
+        pass
+    return kwargs
 
 NAME = "run_terminal"
 
@@ -58,36 +76,55 @@ def run(args: dict) -> str:
 
     cwd = str(args.get("cwd", "")).strip() or str(config.HOME)
 
-    uses_sudo = re.search(r"\bsudo\b", command) is not None
+    # Detecta se e Windows ou Linux
+    is_windows = os.name == 'nt'
+    uses_sudo = command.strip().lower().startswith("sudo ") or command.strip().lower() == "sudo"
     password = getattr(config, "SUDO_PASSWORD", "")
 
     try:
-        if uses_sudo and password:
-            # sudo -S le a senha do stdin; nunca ecoa nem loga a senha.
+        if is_windows:
+            if uses_sudo:
+                return "Erro: Sudo nao suportado no Windows"
+
+            # Windows: Usa powershell -Command (sem abrir janela de console)
             result = subprocess.run(
-                ["sudo", "-S", "-p", "", "bash", "-c", command],
+                ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", command],
+                shell=False,
                 cwd=cwd,
                 capture_output=True,
                 text=True,
-                timeout=60,
-                input=password + "\n",
+                timeout=30,
+                **_no_window_kwargs(),
             )
         else:
-            result = subprocess.run(
-                command,
-                shell=True,
-                cwd=cwd,
-                capture_output=True,
-                text=True,
-                timeout=60 if uses_sudo else 30,
-            )
+            # Linux
+            if uses_sudo and password:
+                # sudo -S le a senha do stdin; nunca ecoa nem loga a senha.
+                result = subprocess.run(
+                    ["sudo", "-S", "-p", "", "bash", "-c", command],
+                    cwd=cwd,
+                    capture_output=True,
+                    text=True,
+                    timeout=60,
+                    input=password + "\n",
+                    **_no_window_kwargs(),
+                )
+            else:
+                result = subprocess.run(
+                    command,
+                    shell=True,
+                    cwd=cwd,
+                    capture_output=True,
+                    text=True,
+                    timeout=30,
+                    **_no_window_kwargs(),
+                )
     except subprocess.TimeoutExpired:
         _audit(command, "timeout")
         return "O comando demorou demais e foi interrompido."
     except Exception as exc:
         _audit(command, "erro")
         return f"Falha ao executar o comando: {exc}"
-
     _audit(command, result.returncode)
     output = (result.stdout or "").strip()
     error = (result.stderr or "").strip()
@@ -98,3 +135,5 @@ def run(args: dict) -> str:
         parts.append(f"erros: {error}")
     text = "\n".join(parts)
     return text[:MAX_OUTPUT]
+
+
