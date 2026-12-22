@@ -61,30 +61,48 @@ def _is_placeholder_key(value: str) -> bool:
 
 
 def sync_providers(has_internet: bool) -> None:
-    """Escolhe provider por conectividade: Gemini (online) / Hermes local (offline)."""
+    """Mantem os provedores validos configurados, respeitando AI_PROVIDER_ORDER.
+
+    Nunca sobrescreve chaves validas com placeholders nem descarta provedores
+    configurados pelo usuario (ex.: NVIDIA principal + Gemini fallback).
+    """
     current = _load_json(PROVIDERS_FILE)
-    providers = []
+    raw = []
     if isinstance(current, dict) and isinstance(current.get("providers"), list):
-        providers = [p for p in current["providers"] if isinstance(p, dict)]
+        raw = [p for p in current["providers"] if isinstance(p, dict)]
     elif isinstance(current, list):
-        providers = [p for p in current if isinstance(p, dict)]
+        raw = [p for p in current if isinstance(p, dict)]
 
-    gemini_existing = None
-    local_existing = None
-    extras = []
-    for p in providers:
+    by_name = {}
+    for p in raw:
         name = str(p.get("name", "")).strip().lower()
-        if name == "gemini":
-            key = str(p.get("api_key", "")).strip()
-            if not _is_placeholder_key(key):
-                gemini_existing = p
-            continue
-        if name == "gemma_local":
-            local_existing = p
-            continue
-        extras.append(p)
+        key = str(p.get("api_key", "")).strip()
+        if name and not _is_placeholder_key(key):
+            by_name[name] = {**p, "name": name}
 
-    local = local_existing or {
+    # Chaves do .env tem prioridade (e nao sao placeholder)
+    env_map = {
+        "nvidia": ("NVIDIA_API_KEY", "NVIDIA_BASE_URL", "NVIDIA_MODEL", "NVIDIA_CODEGEN_MODEL",
+                   "https://integrate.api.nvidia.com/v1", "nvidia/nemotron-3.5-lightning-30b-a3b"),
+        "gemini": ("GEMINI_API_KEY", "GEMINI_BASE_URL", "GEMINI_MODEL", "GEMINI_CODEGEN_MODEL",
+                   "https://generativelanguage.googleapis.com/v1beta/openai/", "gemini-2.5-flash"),
+    }
+    for name, (k_env, k_url, k_model, k_codegen, d_url, d_model) in env_map.items():
+        key = (os.getenv(k_env, "") or "").strip()
+        if not _is_placeholder_key(key):
+            base = by_name.get(name, {})
+            model = (os.getenv(k_model) or base.get("model") or d_model).strip()
+            by_name[name] = {
+                "name": name,
+                "base_url": (os.getenv(k_url) or base.get("base_url") or d_url).strip(),
+                "api_key": key,
+                "model": model,
+                "codegen_model": (os.getenv(k_codegen) or base.get("codegen_model") or model).strip(),
+                "tools": True,
+            }
+
+    # Garante o provedor local como fallback
+    local = by_name.get("gemma_local") or {
         "name": "gemma_local",
         "base_url": "http://localhost:11434/v1",
         "api_key": "ollama",
@@ -92,39 +110,24 @@ def sync_providers(has_internet: bool) -> None:
         "codegen_model": "hermes3",
         "tools": True,
     }
-    local["name"] = "gemma_local"
-    local["base_url"] = local.get("base_url") or "http://localhost:11434/v1"
-    local["api_key"] = local.get("api_key") or "ollama"
-    local["model"] = local.get("model") or "hermes3"
-    local["codegen_model"] = local.get("codegen_model") or local["model"]
-    local["tools"] = bool(local.get("tools", True))
+    local.setdefault("base_url", "http://localhost:11434/v1")
+    local.setdefault("api_key", "ollama")
+    local.setdefault("model", "hermes3")
+    local.setdefault("codegen_model", local["model"])
+    by_name["gemma_local"] = local
 
-    env_key = (os.getenv("GEMINI_API_KEY", "") or "").strip()
-    existing_key = str((gemini_existing or {}).get("api_key", "") or "").strip()
-    key = env_key if (env_key and not _is_placeholder_key(env_key)) else (existing_key if not _is_placeholder_key(existing_key) else "")
-    gemini = None
-    if key:
-        gemini = gemini_existing or {}
-        gemini["name"] = "gemini"
-        gemini["base_url"] = (os.getenv("GEMINI_BASE_URL", gemini.get("base_url", "https://generativelanguage.googleapis.com/v1beta/openai/")) or "").strip() or "https://generativelanguage.googleapis.com/v1beta/openai/"
-        gemini["api_key"] = key
-        gemini["model"] = (os.getenv("GEMINI_MODEL", gemini.get("model", "gemini-2.5-pro")) or "gemini-2.5-pro").strip()
-        gemini["codegen_model"] = (os.getenv("GEMINI_CODEGEN_MODEL", gemini.get("codegen_model", gemini["model"])) or gemini["model"]).strip()
-        gemini["tools"] = True
+    order = [n.strip().lower() for n in os.getenv("AI_PROVIDER_ORDER", "gemini,nvidia").split(",") if n.strip()]
+    ordered = [by_name[n] for n in order if n in by_name]
+    for name, prov in by_name.items():
+        if prov not in ordered:
+            ordered.append(prov)
 
-    ordered = []
-    if has_internet and gemini:
-        ordered = [gemini, local]  # online: Gemini primeiro, Hermes fallback
-        mode = "ONLINE -> Gemini (principal) + Hermes (fallback)"
+    if not has_internet:
+        # Sem internet: local primeiro, cloud como fallback
+        ordered = [local] + [p for p in ordered if p is not local]
+        mode = "OFFLINE -> Hermes local (primeiro)"
     else:
-        ordered = [local]          # offline: Hermes local
-        if gemini:
-            ordered.append(gemini) # mantém gemini como fallback se voltar rede depois? não necessário, mas inofensivo
-        mode = "OFFLINE -> Hermes local"
-
-    for p in extras:
-        if p not in ordered:
-            ordered.append(p)
+        mode = "ONLINE -> " + ", ".join(p["name"] for p in ordered)
 
     try:
         PROVIDERS_FILE.write_text(json.dumps({"providers": ordered}, indent=2, ensure_ascii=False), encoding="utf-8")
