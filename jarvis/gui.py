@@ -763,7 +763,7 @@ class JarvisWorker(QThread):
         if not text:
             return
         if config.is_exit(text):
-            reply = "Ate logo, Alex. Estou aqui quando precisar."
+            reply = "Ate logo. Estou aqui quando precisar."
             self.message.emit("jarvis", reply)
             self.status.emit("speaking")
             self.say(reply)

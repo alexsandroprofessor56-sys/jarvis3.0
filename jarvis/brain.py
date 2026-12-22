@@ -13,6 +13,7 @@ PROVIDER_ERROR_HINTS = (
     "quota",
     "resource_exhausted",
     "exhausted",
+    "400",
     "401",
     "403",
     "404",

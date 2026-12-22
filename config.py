@@ -69,9 +69,21 @@ def _provider(name, base_url, api_key, model, tools=True, codegen_model=None):
     }
 
 
+def _is_placeholder_key(value: str) -> bool:
+    """True se a chave esta vazia ou ainda e um texto de exemplo/placeholder."""
+    v = (value or "").strip().upper()
+    return (not v) or (
+        "SUA_CHAVE" in v
+        or "YOUR_API_KEY" in v
+        or "API_KEY_HERE" in v
+        or "SEU_TOKEN" in v
+        or "..." in v
+    )
+
+
 def _build_env_providers():
     available = {}
-    if NVIDIA_API_KEY:
+    if NVIDIA_API_KEY and not _is_placeholder_key(NVIDIA_API_KEY):
         available["nvidia"] = _provider(
             "nvidia",
             NVIDIA_BASE_URL,
@@ -79,7 +91,7 @@ def _build_env_providers():
             NVIDIA_MODEL,
             codegen_model=NVIDIA_CODEGEN_MODEL,
         )
-    if GEMINI_API_KEY:
+    if GEMINI_API_KEY and not _is_placeholder_key(GEMINI_API_KEY):
         available["gemini"] = _provider(
             "gemini",
             GEMINI_BASE_URL,
@@ -87,7 +99,11 @@ def _build_env_providers():
             GEMINI_MODEL,
             codegen_model=GEMINI_CODEGEN_MODEL,
         )
-    if GEMINI_API_KEY_FALLBACK and GEMINI_API_KEY_FALLBACK != GEMINI_API_KEY:
+    if (
+        GEMINI_API_KEY_FALLBACK
+        and not _is_placeholder_key(GEMINI_API_KEY_FALLBACK)
+        and GEMINI_API_KEY_FALLBACK != GEMINI_API_KEY
+    ):
         available["gemini_fallback"] = _provider(
             "gemini_fallback",
             GEMINI_BASE_URL,
@@ -104,14 +120,17 @@ def _build_env_providers():
 
 
 def _load_providers():
-    """Le providers.json (opcional) ou monta a lista a partir do .env."""
+    """Monta a lista de provedores: .env tem prioridade; providers.json completa."""
+    env_providers = _build_env_providers()
+    env_by_name = {p["name"]: p for p in env_providers}
+
     path = BASE_DIR / "providers.json"
+    json_providers = []
     if path.exists():
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
             if isinstance(data, dict):
                 data = data.get("providers", [])
-            providers = []
             for item in data:
                 if not isinstance(item, dict):
                     continue
@@ -120,12 +139,18 @@ def _load_providers():
                 model = str(item.get("model") or item.get("modelo") or "").strip()
                 if not (api_key and base_url and model):
                     continue
+                # Ignora chaves de exemplo (evita erro 400 da API)
+                if _is_placeholder_key(api_key) and api_key != "ollama":
+                    continue
+                name = str(item.get("name") or item.get("nome") or "provider").strip().lower()
+                if name in env_by_name and not _is_placeholder_key(env_by_name[name]["api_key"]):
+                    continue  # .env tem prioridade sobre providers.json
                 codegen = str(
                     item.get("codegen_model") or item.get("codegen") or model
                 ).strip()
-                providers.append(
+                json_providers.append(
                     _provider(
-                        str(item.get("name") or item.get("nome") or "provider"),
+                        name,
                         base_url,
                         api_key,
                         model,
@@ -133,12 +158,17 @@ def _load_providers():
                         codegen_model=codegen,
                     )
                 )
-            if providers:
-                return providers
-            print("[config] providers.json vazio/invalido; usando o .env")
         except Exception as exc:
             print(f"[config] erro ao ler providers.json: {exc}; usando o .env")
-    return _build_env_providers()
+
+    # Proveedores do .env primeiro (seguindo AI_PROVIDER_ORDER), depois providers.json
+    ordered = list(env_providers)
+    for p in json_providers:
+        if p["name"] not in {e["name"] for e in ordered}:
+            ordered.append(p)
+    if not ordered:
+        print("[config] Nenhum provedor valido. Configure GEMINI_API_KEY no .env.")
+    return ordered
 
 
 PROVIDERS = _load_providers()

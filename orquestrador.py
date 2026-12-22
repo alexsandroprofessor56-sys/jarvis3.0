@@ -51,7 +51,13 @@ def _load_json(path: Path):
 
 def _is_placeholder_key(value: str) -> bool:
     v = (value or "").strip().upper()
-    return (not v) or v in {"GEMINI_API_KEY_HERE", "SUA_CHAVE_AQUI", "YOUR_API_KEY_HERE"}
+    return (not v) or (
+        "SUA_CHAVE" in v
+        or "YOUR_API_KEY" in v
+        or "API_KEY_HERE" in v
+        or "SEU_TOKEN" in v
+        or "..." in v
+    )
 
 
 def sync_providers(has_internet: bool) -> None:
