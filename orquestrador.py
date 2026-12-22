@@ -232,20 +232,24 @@ def main() -> None:
             exe = _python_exe()
             cmd = [str(exe), "main.py", "--gui"]
             _log(f"Iniciando: {' '.join(cmd)}")
+            wait_s = 5
             try:
                 import auto_fix
                 code = auto_fix.run_with_autofix(cmd, cwd=str(JARVIS_DIR))
+                if getattr(auto_fix, "QUOTA_EXHAUSTED", False):
+                    wait_s = auto_fix.QUOTA_BACKOFF
+                    _log(f"Cota da IA esgotada: aguardando {wait_s}s antes de reiniciar.")
             except Exception as exc:
                 _log(f"Auto-fix indisponivel ({exc}); iniciando sem correcao automatica.")
                 proc = subprocess.Popen(cmd, cwd=str(JARVIS_DIR))
                 code = proc.wait()
-            _log(f"Jarvis encerrou (code={code}). Reiniciando em 5s...")
+            _log(f"Jarvis encerrou (code={code}). Reiniciando em {wait_s}s...")
         except KeyboardInterrupt:
             _log("Orquestrador interrompido pelo usuario.")
             break
         except Exception as exc:
             _log(f"Erro no orquestrador: {exc}. Reiniciando em 5s...")
-        time.sleep(5)
+        time.sleep(wait_s)
 
 
 if __name__ == "__main__":

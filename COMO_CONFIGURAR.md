@@ -166,6 +166,11 @@ Quando ocorrer um **Traceback Python**, o módulo `auto_fix.py`:
 - ❌ Não dispara para erros de API (esses já são tratados pela rotação de provedores)
 - ✅ Todo backup e alteração fica registrado em `auto_fix.log`
 
+**Se a cota da API acabar:**
+- O Jarvis **não quebra**: o `brain.py` troca automaticamente para o modelo local Ollama (sem cota paga)
+- O `auto_fix.py` tenta os provedores em ordem e, se todos estiverem sem cota, **não fica em loop**: registra o aviso em `auto_fix.log` e o orquestrador aguarda **120 segundos** antes de tentar de novo
+- Ao renovar a cota (ou configurar Ollama local), tudo volta ao normal automaticamente
+
 Para desativar: `JARVIS_AUTO_FIX=0`
 
 ---

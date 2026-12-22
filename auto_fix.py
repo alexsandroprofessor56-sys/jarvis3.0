@@ -34,6 +34,10 @@ LOG_FILE = BASE_DIR / "auto_fix.log"
 MAX_ATTEMPTS = 2          # máximo de correções automáticas por ciclo
 MAX_FILE_CHARS = 60000    # limite de código enviado à IA
 MAX_RESPONSE_CHARS = 120000
+QUOTA_BACKOFF = 120       # segundos de espera quando a cota da IA acabar
+
+# Sinalizado quando todos os provedores pagos estiverem sem cota
+QUOTA_EXHAUSTED = False
 
 # Arquivos que a IA NUNCA pode alterar
 PROTECTED_NAMES = {
@@ -100,8 +104,23 @@ def _is_provider_error(stderr: str) -> bool:
     return any(h in msg for h in hints) and "traceback (most recent call last)" not in msg
 
 
+def _is_quota_error(exc: Exception) -> bool:
+    """True se o erro for cota esgotada / limite de requisições / billing."""
+    msg = str(exc).lower()
+    return any(h in msg for h in (
+        "429", "402", "quota", "resource_exhausted", "insufficient_quota",
+        "billing", "rate limit", "too many requests", "exceeded",
+    ))
+
+
 def _ask_ai(source_path: Path, code: str, stderr: str) -> str | None:
-    """Pede ao provedor de IA configurado o arquivo completo corrigido."""
+    """Pede ao provedor de IA configurado o arquivo completo corrigido.
+
+    Tenta os provedores em ordem (incluindo o modelo local Ollama, que não
+    consome cota paga). Se todos falharem por cota, sinaliza QUOTA_EXHAUSTED.
+    """
+    global QUOTA_EXHAUSTED
+    QUOTA_EXHAUSTED = False
     from openai import OpenAI
 
     providers = list(config.PROVIDERS)
@@ -126,7 +145,9 @@ def _ask_ai(source_path: Path, code: str, stderr: str) -> str | None:
     )
 
     last_err = None
+    quota_only = bool(providers)
     for prov in providers:
+        is_local = prov["name"] == "gemma_local" or "localhost" in prov.get("base_url", "")
         try:
             client = OpenAI(
                 base_url=prov["base_url"],
@@ -140,6 +161,7 @@ def _ask_ai(source_path: Path, code: str, stderr: str) -> str | None:
                 temperature=0.1,
             )
             text = (resp.choices[0].message.content or "").strip()
+            quota_only = False
             if not text:
                 continue
             match = re.search(r"```(?:python|py)?\s*\n(.*?)```", text, re.S | re.I)
@@ -150,9 +172,18 @@ def _ask_ai(source_path: Path, code: str, stderr: str) -> str | None:
             return fixed
         except Exception as exc:
             last_err = exc
+            if not _is_quota_error(exc) or is_local:
+                quota_only = False
             _log(f"Provedor {prov['name']} falhou ao pedir correção: {str(exc)[:160]}")
             continue
-    if last_err:
+    if quota_only:
+        QUOTA_EXHAUSTED = True
+        _log(
+            "Cota de API esgotada em todos os provedores. "
+            f"Nenhuma correção automática sera tentada por {QUOTA_BACKOFF}s. "
+            "Aguarde a renovação da cota ou configure Ollama local."
+        )
+    elif last_err:
         _log(f"Todos os provedores falharam: {str(last_err)[:160]}")
     return None
 
