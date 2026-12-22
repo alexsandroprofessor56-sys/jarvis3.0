@@ -94,7 +94,7 @@ def run_text():
         if not text:
             continue
         if config.is_exit(text):
-            print("Jarvis: Ate logo, Alex.")
+            print("Jarvis: Ate logo.")
             break
         try:
             reply = jarvis.respond(text)
