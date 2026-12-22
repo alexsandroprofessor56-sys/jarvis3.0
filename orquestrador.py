@@ -86,6 +86,8 @@ def sync_providers(has_internet: bool) -> None:
                    "https://integrate.api.nvidia.com/v1", "nvidia/nemotron-3.5-lightning-30b-a3b"),
         "gemini": ("GEMINI_API_KEY", "GEMINI_BASE_URL", "GEMINI_MODEL", "GEMINI_CODEGEN_MODEL",
                    "https://generativelanguage.googleapis.com/v1beta/openai/", "gemini-2.5-flash"),
+        "groq": ("GROQ_API_KEY", "GROQ_BASE_URL", "GROQ_MODEL", "GROQ_CODEGEN_MODEL",
+                 "https://api.groq.com/openai/v1", "openai/gpt-oss-20b"),
     }
     for name, (k_env, k_url, k_model, k_codegen, d_url, d_model) in env_map.items():
         key = (os.getenv(k_env, "") or "").strip()

@@ -61,6 +61,17 @@ AI_PROVIDER_ORDER=gemini
 NVIDIA_API_KEY=sua_chave_nvidia_aqui
 ```
 
+#### 🔑 Groq (OPCIONAL — free tier, muito rápido)
+1. Acesse https://console.groq.com/keys
+2. Crie uma conta e gere uma API key (começa com `gsk_`)
+3. Cole no `.env`:
+```env
+GROQ_API_KEY=sua_chave_groq_aqui
+GROQ_MODEL=openai/gpt-oss-20b
+AI_PROVIDER_ORDER=nvidia,groq,gemini,gemma_local
+```
+> 💡 O modelo `openai/gpt-oss-20b` suporta as ferramentas do Jarvis e responde em ~1s.
+
 #### 🔑 ElevenLabs (OPCIONAL — voz natural em PT-BR)
 1. Acesse https://elevenlabs.io/
 2. Crie conta e vá em **Profile → API Keys**
@@ -144,7 +155,7 @@ Para sair, digite `sair` ou pressione `Ctrl+C`.
 ## 🛠️ Auto-Correção de Erros (IA Self-Healing)
 
 O Jarvis já corrige vários problemas sozinho:
-- **Erros de API** (400/401/403/429/503): troca automaticamente de provedor (NVIDIA → Gemini → Ollama)
+- **Erros de API** (400/401/403/429/503): troca automaticamente de provedor (NVIDIA → Groq → Gemini → Ollama)
 - **Quota/rate limit**: espera e tenta novamente
 - **Travamento do processo**: o orquestrador reinicia em 5s
 

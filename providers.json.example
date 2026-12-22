@@ -26,7 +26,8 @@
     "name": "groq",
     "base_url": "https://api.groq.com/openai/v1",
     "api_key": "SUA_CHAVE_GROQ_AQUI",
-    "model": "llama-3.3-70b-versatile",
+    "model": "openai/gpt-oss-20b",
+    "codegen_model": "openai/gpt-oss-20b",
     "tools": true
   },
   {

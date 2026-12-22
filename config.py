@@ -57,6 +57,11 @@ GEMINI_BASE_URL = os.getenv(
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip()
 GEMINI_CODEGEN_MODEL = os.getenv("GEMINI_CODEGEN_MODEL", GEMINI_MODEL).strip()
 
+GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
+GROQ_BASE_URL = os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1").strip()
+GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b").strip()
+GROQ_CODEGEN_MODEL = os.getenv("GROQ_CODEGEN_MODEL", GROQ_MODEL).strip()
+
 
 def _provider(name, base_url, api_key, model, tools=True, codegen_model=None):
     return {
@@ -98,6 +103,14 @@ def _build_env_providers():
             GEMINI_API_KEY,
             GEMINI_MODEL,
             codegen_model=GEMINI_CODEGEN_MODEL,
+        )
+    if GROQ_API_KEY and not _is_placeholder_key(GROQ_API_KEY):
+        available["groq"] = _provider(
+            "groq",
+            GROQ_BASE_URL,
+            GROQ_API_KEY,
+            GROQ_MODEL,
+            codegen_model=GROQ_CODEGEN_MODEL,
         )
     if (
         GEMINI_API_KEY_FALLBACK
