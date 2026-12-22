@@ -171,24 +171,6 @@ def test_plugins_loading(tmp_path, monkeypatch):
     assert isinstance(loaded, list)
 
 
-def test_background_scheduler():
-    from jarvis.scheduler import BackgroundScheduler
-    scheduler = BackgroundScheduler(check_interval_sec=1)
-    scheduler.start()
-    assert scheduler._thread is not None
-    scheduler.stop()
-    assert not scheduler._thread.is_alive()
-
-
-def test_memory_summary(tmp_path, monkeypatch):
-    import jarvis.memory as mem
-    from jarvis.memory_summary import auto_summarize_interaction
-    monkeypatch.setattr(config, "BASE_DIR", tmp_path)
-    auto_summarize_interaction("Ola, gosto de programar em Python", "Entendido!")
-    # Nao deve travar e pode adicionar fato se bater com heuristica
-    assert True
-
-
 def test_all_tool_executors(tmp_path, monkeypatch):
     import config
     from jarvis.tools import EXECUTORS

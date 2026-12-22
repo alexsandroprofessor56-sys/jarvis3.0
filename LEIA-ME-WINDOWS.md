@@ -33,4 +33,4 @@ Se o ambiente `.venv` for perdido:
 - `pactl`, `xdotool`, `wmctrl`, `mpv` e `systemd-inhibit` são utilitários de Linux; no Windows eles aparecem como `MISSING` em `check_env.py` e não são necessários para o uso básico.
 - O controle de volume do Windows usa `pycaw`.
 - O OCR com Tesseract é opcional. O instalador do Tesseract requer confirmação de administrador (UAC). Se quiser habilitar OCR, instale o Tesseract-OCR e adicione a pasta dele ao PATH.
-- Biometria de voz já possui cadastro em `voiceprints\`. Para refazer, execute `voice_enroll.py`.
+- Biometria de voz começa sem cadastro (`voiceprints\` não vai no GitHub). Para cadastrar a sua voz, execute `voice_enroll.py` e ative `JARVIS_VOICE_AUTH_ENABLED=1` no `.env`.

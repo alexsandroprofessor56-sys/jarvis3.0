@@ -13,8 +13,6 @@ O Jarvis foi estruturado como um assistente inteligente modular, multiplataforma
 * **`jarvis/tools/`**: Coleção completa de ferramentas (Terminal `shell`, Gerenciamento de Arquivos `fs`, Navegador `web`, Leitor Web `web_read`, Controle do Sistema `system`, Lembretes `reminders`, Memória `memory`, Google Workspace e Sistema de Plugins Dinâmicos).
 * **`jarvis/web_utils.py`**: Utilitários para limpeza de ruídos/copyright (`clean_page_text`) e resumo inteligente de textos (`summarize_text`) para evitar fadiga na recitação.
 * **`jarvis/plugins.py`**: Carregador dinâmico de plugins na pasta `plugins/`.
-* **`jarvis/scheduler.py`**: Agendador de tarefas em segundo plano (*Daemon*) não obstrutivo.
-* **`jarvis/memory_summary.py`**: Resumo automático de longo prazo para extração de fatos e preferências nas interações do usuário.
 * **Instalação Multiplataforma**: Scripts automatizados `install.sh` (Linux/macOS) e `install.bat` (Windows).
 
 ---

@@ -185,12 +185,10 @@ def _load_providers():
 
 
 PROVIDERS = _load_providers()
-API_KEYS = [p["api_key"] for p in PROVIDERS]
 MODEL = PROVIDERS[0]["model"] if PROVIDERS else GEMINI_MODEL
 CODEGEN_MODEL = PROVIDERS[0]["codegen_model"] if PROVIDERS else GEMINI_CODEGEN_MODEL
 
 WAKE_WORD = os.getenv("JARVIS_WAKE_WORD", "jarvis").strip().lower()
-WAKE_WORD_PHRASE = " ".join(WAKE_WORD.split())
 WAKE_WORD_ENABLED = os.getenv("JARVIS_WAKE_WORD_ENABLED", "1").strip().lower() in (
     "1",
     "true",

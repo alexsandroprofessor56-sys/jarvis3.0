@@ -23,10 +23,12 @@ for b in ["pactl","mpv","ffplay","tesseract","xdotool","wmctrl","playwright","ch
     print(f"{b:16} {shutil.which(b) or 'MISSING'}")
 
 print("\n== Vision optional modules ==")
-for m in ["mss","cv2","pytesseract","fastapi","uvicorn","websockets","pydantic","aiosqlite","playwright"]:
+for m in ["mss","cv2","pytesseract","fastapi","uvicorn","websockets","pydantic","playwright"]:
     print(f"{m:16} {'ok' if importlib.util.find_spec(m) else 'MISSING'}")
 
-print("\n== Google Workspace ==")
-script = Path(os.path.expanduser(os.getenv('JARVIS_GOOGLE_API_SCRIPT','~/.hermes/skills/.archive/google-workspace/scripts/google_api.py')))
+print("\n== Google Workspace (local) ==")
+script = Path(os.getenv('JARVIS_GOOGLE_API_SCRIPT', Path(__file__).resolve().parent / 'google_api.py')).expanduser()
 print('script:', script, 'ok' if script.exists() else 'MISSING')
-print('token:', Path.home()/'.hermes/google_token.json', 'ok' if (Path.home()/'.hermes/google_token.json').exists() else 'MISSING')
+for name in ('credentials.json', 'token.json'):
+    p = Path(__file__).resolve().parent / name
+    print(f'{name:16}', 'ok' if p.exists() else 'MISSING (configure no PC novo)')
