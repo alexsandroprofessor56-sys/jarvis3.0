@@ -69,7 +69,7 @@ def run_voice():
                     print(f"(verificacao de voz indisponivel: {exc})", flush=True)
             print(f"Voce: {text}", flush=True)
             if config.is_exit(text):
-                speaker.say("Ate logo, Alex.")
+                speaker.say("Ate logo.")
                 break
             try:
                 reply = jarvis.respond(text)

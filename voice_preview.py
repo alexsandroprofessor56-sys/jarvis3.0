@@ -19,7 +19,7 @@ from pathlib import Path
 import config
 
 SAMPLE_TEXT = (
-    "Ola Alex. Eu sou o Jarvis. Esta e uma amostra da minha voz, "
+    "Ola. Eu sou o Jarvis. Esta e uma amostra da minha voz, "
     "com pausas naturais e entonacao de conversa."
 )
 

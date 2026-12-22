@@ -635,7 +635,7 @@ class JarvisWorker(QThread):
         self._pause_cooldown_until = time.monotonic() + 4.0
         self.activated.emit()
         if speak:
-            reply = "Sim, Alex? Pode falar."
+            reply = "Sim? Pode falar."
             self.message.emit("jarvis", reply)
             self.status.emit("speaking")
             self.say(reply)
@@ -720,7 +720,7 @@ class JarvisWorker(QThread):
                 if not self._voice_authorized(audio):
                     return
                 if active:
-                    reply = "Sim, Alex? Pode falar."
+                    reply = "Sim? Pode falar."
                     self.message.emit("jarvis", reply)
                     self.status.emit("speaking")
                     self.say(reply)
@@ -1293,7 +1293,7 @@ class JarvisWindow(QMainWindow):
     def _on_message(self, role: str, text: str):
         safe = html.escape(text).replace("\n", "<br>")
         if role == "user":
-            prefix = "<span style='color:#7fd6ff;'>ALEX &gt;</span> "
+            prefix = "<span style='color:#7fd6ff;'>VOCE &gt;</span> "
             body = f"<span style='color:#dff6ff;'>{safe}</span>"
         elif role == "jarvis":
             prefix = "<span style='color:#00e5ff;'>J.A.R.V.I.S &gt;</span> "

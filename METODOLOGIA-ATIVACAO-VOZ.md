@@ -39,7 +39,7 @@ EM ESPERA (oculto)  --"Jarvis"-->  ATIVO (janela à frente, ouve tudo)
 ```
 
 - `_active` começa em `JARVIS_START_ACTIVE` (padrão `0`).
-- `_activate()`: ativa, emite `activated` (janela aparece) e diz "Sim, Alex? Pode falar."
+- `_activate()`: ativa, emite `activated` (janela aparece) e diz "Sim? Pode falar."
 - `_pause()`: desativa, diz "Pausado. Diga Jarvis quando precisar." e emite `deactivated`
   (a janela esconde na bandeja).
 - "Jarvis, <comando>": se estiver em espera, ativa sem falar e já executa o comando.
@@ -129,7 +129,7 @@ microfone -> VAD (energia) -> Whisper (small, pt) -> texto
 
 1. Rode `./run.sh` (ou o atalho/autostart). Deve subir **oculto**, e o log mostra
    `(ouvindo...)`.
-2. Com foco em outra janela, diga "Jarvis" -> a janela aparece e ele diz "Sim, Alex?".
+2. Com foco em outra janela, diga "Jarvis" -> a janela aparece e ele diz "Sim? Pode falar.".
 3. Ativo, fale algo natural ("que horas são?") -> responde.
 4. Diga **"pausa"** (ou "Jarvis") -> ele diz "Pausado..." e **esconde**; confira que a
    janela volta a ficar oculta (`Map State: IsUnMapped`) e que falas comuns são ignoradas.

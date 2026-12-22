@@ -46,21 +46,21 @@ class Sample:
 
 def format_ram_alert(percent: float) -> str:
     return (
-        f"Alex, atencao: memoria em {int(round(percent))} por cento. "
+        f"Atencao: memoria em {int(round(percent))} por cento. "
         "Risco de travamento."
     )
 
 
 def format_temp_alert(temp_c: float) -> str:
     return (
-        f"Alex, atencao: processador em {int(round(temp_c))} graus. "
+        f"Atencao: processador em {int(round(temp_c))} graus. "
         "Risco de superaquecimento."
     )
 
 
 def format_cpu_alert(percent: float) -> str:
     return (
-        f"Alex, atencao: processador em {int(round(percent))} por cento "
+        f"Atencao: processador em {int(round(percent))} por cento "
         "por mais de trinta segundos. Sistema sob alto estresse."
     )
 
