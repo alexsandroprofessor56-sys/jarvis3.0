@@ -141,6 +141,35 @@ Para sair, digite `sair` ou pressione `Ctrl+C`.
 
 ---
 
+## 🛠️ Auto-Correção de Erros (IA Self-Healing)
+
+O Jarvis já corrige vários problemas sozinho:
+- **Erros de API** (400/401/403/429/503): troca automaticamente de provedor (NVIDIA → Gemini → Ollama)
+- **Quota/rate limit**: espera e tenta novamente
+- **Travamento do processo**: o orquestrador reinicia em 5s
+
+Além disso, você pode ativar a **correção automática de código por IA** no `.env`:
+```env
+JARVIS_AUTO_FIX=1
+```
+
+Quando ocorrer um **Traceback Python**, o módulo `auto_fix.py`:
+1. Identifica o arquivo do projeto que causou o erro
+2. Envia o traceback + código à IA configurada (usando **sua** chave)
+3. Valida a sintaxe do código corrigido (`compile`, sem executar)
+4. Faz **backup** do arquivo original em `.auto_fix_backups/`
+5. Aplica a correção e reinicia o Jarvis (máximo de 2 tentativas)
+
+**Proteções de segurança:**
+- ❌ Nunca edita `.env`, `providers.json`, `credentials.json`, `token.json`, `config.py`, `orquestrador.py`, `auto_fix.py` nem `.gitignore`
+- ❌ Nunca edita arquivos fora da pasta do Jarvis
+- ❌ Não dispara para erros de API (esses já são tratados pela rotação de provedores)
+- ✅ Todo backup e alteração fica registrado em `auto_fix.log`
+
+Para desativar: `JARVIS_AUTO_FIX=0`
+
+---
+
 ## 🔧 Verificar instalação
 
 ```bash

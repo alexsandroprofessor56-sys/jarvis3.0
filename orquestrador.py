@@ -232,8 +232,13 @@ def main() -> None:
             exe = _python_exe()
             cmd = [str(exe), "main.py", "--gui"]
             _log(f"Iniciando: {' '.join(cmd)}")
-            proc = subprocess.Popen(cmd, cwd=str(JARVIS_DIR))
-            code = proc.wait()
+            try:
+                import auto_fix
+                code = auto_fix.run_with_autofix(cmd, cwd=str(JARVIS_DIR))
+            except Exception as exc:
+                _log(f"Auto-fix indisponivel ({exc}); iniciando sem correcao automatica.")
+                proc = subprocess.Popen(cmd, cwd=str(JARVIS_DIR))
+                code = proc.wait()
             _log(f"Jarvis encerrou (code={code}). Reiniciando em 5s...")
         except KeyboardInterrupt:
             _log("Orquestrador interrompido pelo usuario.")

@@ -32,6 +32,8 @@ orquestrador.log
 *.log
 .orquestrador.lock
 _BACKUP_CREDENCIAIS/
+.auto_fix_backups/
+auto_fix.log
 
 # Python
 __pycache__/
