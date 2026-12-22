@@ -27,8 +27,8 @@ O Jarvis foi estruturado como um assistente inteligente modular, multiplataforma
 3. **Resiliência e Auto-Correção contra Erros de API**:
    - **Erro 400 (Bad Request):** Sanitização de histórico de mensagens para prevenir requisições inválidas.
    - **Erro 503 (Servidor Indisponível) & 429 (Rate Limit):** Tratamento com `retry` automático em background (com backoff exponencial de `3.0s`) para absorver instabilidades temporárias da API de IA.
-4. **Plugins Dinâmicos, Scheduler e Memória de Longo Prazo**:
-   - Adicionados novos módulos modulares que operam em segundo plano com segurança (`daemon=True`) sem congelar o sistema.
+4. **Plugins Dinâmicos**:
+   - Carregamento de plugins na pasta `plugins/` sem alterar o núcleo do Jarvis.
 
 ---
 
