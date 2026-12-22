@@ -1,5 +1,8 @@
 openai>=1.0
 python-dotenv>=1.0
+# Google Workspace (opcional: Gmail, Calendar, Drive, Sheets, Docs)
+google-auth>=2.0
+google-api-python-client>=2.0
 faster-whisper>=1.0
 sounddevice>=0.4
 numpy>=1.24
